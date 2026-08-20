@@ -1,0 +1,542 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../../app.dart';
+import '../../../core/api_client.dart';
+import '../../../core/formatters.dart';
+import '../../../core/theme.dart';
+import '../../../data/models/schedule.dart';
+import '../../../data/models/seat.dart';
+import '../../widgets/async_view.dart';
+
+/// Interactive seat map from `GET /schedules/{id}/seat-map`.
+class SeatMapScreen extends StatefulWidget {
+  const SeatMapScreen({super.key, required this.scheduleId, this.schedule});
+
+  final int scheduleId;
+
+  final Schedule? schedule;
+
+  @override
+  State<SeatMapScreen> createState() => _SeatMapScreenState();
+}
+
+class _SeatMapScreenState extends State<SeatMapScreen> {
+  final Set<int> _selectedIds = {};
+
+  List<Seat> _seats = [];
+
+  bool _holding = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final repos = context.read<AppRepositories>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pilih Kursi')),
+      body: AsyncView<List<Seat>>(
+        future: repos.schedules.seatMap(widget.scheduleId),
+        onRetry: () => repos.schedules.seatMap(widget.scheduleId),
+        builder: (context, seats) {
+          _seats = seats;
+          final schedule = widget.schedule;
+          return Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(AppTheme.spaceLG),
+                  physics: const BouncingScrollPhysics(),
+                  children: [
+                    const _SeatMapLegend(),
+                    const SizedBox(height: AppTheme.spaceXL),
+                    _SeatGrid(
+                      seats: seats,
+                      selectedIds: _selectedIds,
+                      onToggle: _toggle,
+                    ),
+                    const SizedBox(height: AppTheme.spaceSM),
+                    Center(
+                      child: Text(
+                        'Sentuh kursi yang tersedia untuk memilih.',
+                        style: AppText.caption,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spaceXXL),
+                  ],
+                ),
+              ),
+              _BottomBar(
+                selectedCount: _selectedIds.length,
+                ticketPrice: schedule?.ticketPrice ?? 0,
+                holding: _holding,
+                onContinue: _selectedIds.isEmpty || _holding
+                    ? null
+                    : _continue,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _toggle(Seat seat) {
+    if (_holding) return;
+    setState(() {
+      if (_selectedIds.contains(seat.seatId)) {
+        _selectedIds.remove(seat.seatId);
+      } else {
+        _selectedIds.add(seat.seatId);
+      }
+    });
+  }
+
+  Future<void> _continue() async {
+    final schedule = widget.schedule;
+    if (schedule == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jadwal tidak ditemukan.')),
+      );
+      return;
+    }
+
+    final selected = _seats
+        .where((seat) => _selectedIds.contains(seat.seatId))
+        .toList();
+
+    if (selected.isEmpty) return;
+
+    setState(() => _holding = true);
+
+    final repos = context.read<AppRepositories>();
+    final heldSeats = <Seat>[];
+    bool holdFailed = false;
+    String holdError = '';
+
+    for (final seat in selected) {
+      try {
+        final held = await repos.seats.hold(seat.seatId);
+        heldSeats.add(held);
+      } on ApiException catch (e) {
+        holdFailed = true;
+        holdError = e.message;
+        break;
+      } catch (_) {
+        holdFailed = true;
+        holdError =
+            'Gagal menahan kursi. Silakan pilih kursi lain.';
+        break;
+      }
+    }
+
+    if (!mounted) return;
+
+    if (holdFailed) {
+      setState(() => _holding = false);
+      // Reload seat map to reflect updated seat statuses
+      final freshSeats = await repos.schedules.seatMap(widget.scheduleId);
+      if (!mounted) return;
+      setState(() {
+        _seats = freshSeats;
+        _selectedIds.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(holdError),
+          backgroundColor: AppTheme.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _holding = false);
+    context.pushNamed(
+      Routes.bookingForm,
+      extra: BookingDraft(schedule: schedule, selectedSeats: heldSeats),
+    );
+  }
+}
+
+class _SeatMapLegend extends StatelessWidget {
+  const _SeatMapLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(Color color, String label) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(
+                color: color == Colors.white ? AppTheme.border : color,
+                width: 1.5,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTheme.spaceSM),
+          Text(label, style: AppText.caption),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spaceLG,
+        vertical: AppTheme.spaceMD,
+      ),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+        border: Border.all(color: AppTheme.border),
+      ),
+      child: Wrap(
+        spacing: AppTheme.spaceXL,
+        runSpacing: AppTheme.spaceSM,
+        children: [
+          item(Colors.white, 'Tersedia'),
+          item(AppTheme.primary, 'Dipilih'),
+          item(const Color(0xFF9CA3AF), 'Hold'),
+          item(AppTheme.textSecondary, 'Terisi'),
+        ],
+      ),
+    );
+  }
+}
+
+class _SeatGrid extends StatelessWidget {
+  const _SeatGrid({
+    required this.seats,
+    required this.selectedIds,
+    required this.onToggle,
+  });
+
+  final List<Seat> seats;
+
+  final Set<int> selectedIds;
+
+  final ValueChanged<Seat> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = [...seats]
+      ..sort((a, b) => a.seatNumber.compareTo(b.seatNumber));
+
+    final rows = <String, List<Seat>>{};
+    final columns = <String>[];
+    for (final seat in sorted) {
+      final parsed = _parseSeatNumber(seat.seatNumber);
+      final row = parsed.$1;
+      final column = parsed.$2;
+      if (row == null || column == null) continue;
+      rows.putIfAbsent(row, () => []).add(seat);
+      if (!columns.contains(column)) columns.add(column);
+    }
+
+    final rowKeys = rows.keys.toList()..sort(_compareRowKeys);
+
+    if (rowKeys.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(AppTheme.spaceXXXL),
+        child: Center(
+          child: Text(
+            'Kursi tidak tersedia.',
+            style: AppText.subtitle,
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.spaceLG),
+        child: Column(
+          children: [
+            // Driver indicator
+            Row(
+              children: [
+                Expanded(child: Container()),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.spaceLG,
+                    vertical: AppTheme.spaceSM,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.background,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.person_rounded,
+                        size: 14,
+                        color: AppTheme.textSecondary.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(width: AppTheme.spaceXS),
+                      Text(
+                        'Supir',
+                        style: AppText.caption.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: Container()),
+              ],
+            ),
+            const SizedBox(height: AppTheme.spaceLG),
+            for (final row in rowKeys) ...[
+              _SeatRow(
+                rowLabel: row,
+                columns: columns,
+                seats: rows[row]!,
+                selectedIds: selectedIds,
+                onToggle: onToggle,
+              ),
+              const SizedBox(height: AppTheme.spaceSM),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  (String?, String?) _parseSeatNumber(String seatNumber) {
+    final match = RegExp(r'^([A-Z]+)(\d+)$').firstMatch(seatNumber.trim());
+    if (match == null) return (null, null);
+    return (match.group(2), match.group(1));
+  }
+
+  int _compareRowKeys(String a, String b) {
+    final ai = int.tryParse(a) ?? 0;
+    final bi = int.tryParse(b) ?? 0;
+    return ai.compareTo(bi);
+  }
+}
+
+class _SeatRow extends StatelessWidget {
+  const _SeatRow({
+    required this.rowLabel,
+    required this.columns,
+    required this.seats,
+    required this.selectedIds,
+    required this.onToggle,
+  });
+
+  final String rowLabel;
+
+  final List<String> columns;
+
+  final List<Seat> seats;
+
+  final Set<int> selectedIds;
+
+  final ValueChanged<Seat> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final byColumn = {for (final seat in seats) _columnOf(seat): seat};
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 24,
+          child: Text(
+            rowLabel,
+            style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        const SizedBox(width: AppTheme.spaceSM),
+        for (var i = 0; i < columns.length; i++) ...[
+          if (i == columns.length ~/ 2 && columns.length.isEven) ...[
+            const SizedBox(width: AppTheme.spaceLG),
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: AppTheme.background,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Icon(
+                Icons.directions_bus_rounded,
+                size: 14,
+                color: AppTheme.textSecondary.withValues(alpha: 0.5),
+              ),
+            ),
+            const SizedBox(width: AppTheme.spaceLG),
+          ],
+          _SeatBox(
+            seat: byColumn[columns[i]],
+            selected: byColumn[columns[i]] != null &&
+                selectedIds.contains(byColumn[columns[i]]!.seatId),
+            onTap: byColumn[columns[i]] == null
+                ? null
+                : () => onToggle(byColumn[columns[i]]!),
+          ),
+          const SizedBox(width: AppTheme.spaceSM),
+        ],
+      ],
+    );
+  }
+
+  String _columnOf(Seat seat) {
+    final match = RegExp(r'^([A-Z]+)\d+$').firstMatch(seat.seatNumber.trim());
+    return match?.group(1) ?? seat.seatNumber;
+  }
+}
+
+class _SeatBox extends StatelessWidget {
+  const _SeatBox({required this.seat, required this.selected, this.onTap});
+
+  final Seat? seat;
+
+  final bool selected;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (seat == null) {
+      return const SizedBox(
+        width: 36,
+        height: 36,
+        child: Icon(
+          Icons.event_seat_rounded,
+          size: 28,
+          color: Colors.transparent,
+        ),
+      );
+    }
+
+    final isAvailable = seat!.isAvailable;
+    final isBooked = seat!.isBooked;
+
+    final Color color;
+    if (selected) {
+      color = AppTheme.primary;
+    } else if (isBooked) {
+      color = AppTheme.textSecondary;
+    } else if (!isAvailable) {
+      color = const Color(0xFF9CA3AF);
+    } else {
+      color = Colors.white;
+    }
+
+    return InkWell(
+      onTap: isAvailable ? onTap : null,
+      borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSM),
+          border: Border.all(
+            color: isAvailable && !selected
+                ? const Color(0xFFD1D5DB)
+                : color,
+            width: 1.5,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          seat!.seatNumber.replaceAll(RegExp(r'\d+'), ''),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: (selected || isBooked || !isAvailable)
+                ? Colors.white
+                : AppTheme.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({
+    required this.selectedCount,
+    required this.ticketPrice,
+    required this.holding,
+    required this.onContinue,
+  });
+
+  final int selectedCount;
+
+  final double ticketPrice;
+
+  final bool holding;
+
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = ticketPrice * selectedCount;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spaceXL,
+        vertical: AppTheme.spaceMD,
+      ),
+      decoration: const BoxDecoration(
+        color: AppTheme.surface,
+        border: Border(
+          top: BorderSide(color: AppTheme.border, width: 0.5),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    selectedCount == 0
+                        ? 'Belum ada kursi dipilih'
+                        : '$selectedCount kursi dipilih',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: AppTheme.spaceXXS),
+                  Text(
+                    Fmt.idr(total),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: onContinue,
+                child: holding
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Text('Lanjutkan'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
