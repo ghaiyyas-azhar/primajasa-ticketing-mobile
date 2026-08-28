@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -75,7 +76,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       await context.read<AuthController>().updateUser(updated);
       if (!mounted) return;
-      Navigator.of(context).pop();
+      // Let go_router finish the rebuild triggered by the auth update
+      // before popping, otherwise the pop can be swallowed by the
+      // scheduled navigator reconfiguration.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      context.pop();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profil berhasil diperbarui.')),
       );

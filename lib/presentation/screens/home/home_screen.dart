@@ -159,10 +159,19 @@ class _Header extends StatelessWidget {
               color: AppTheme.secondary,
               borderRadius: BorderRadius.circular(AppTheme.radiusLG),
             ),
-            child: const Icon(
-              Icons.directions_bus_filled_rounded,
-              color: Colors.white,
-              size: 26,
+            // White surface behind the mark: the PNG asset is red artwork
+            // on transparency and would vanish on the red container.
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(6),
+                child: Image.asset('assets/images/primajasa_mark.png'),
+              ),
             ),
           ),
           const SizedBox(width: AppTheme.spaceMD),

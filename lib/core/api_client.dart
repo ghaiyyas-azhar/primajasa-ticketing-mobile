@@ -89,14 +89,17 @@ class ApiClient {
   Future<dynamic> delete(String path) =>
       _request(() => _dio.delete(path));
 
-  /// Multipart request for endpoints that accept file uploads. Uses PUT for
-  /// `PUT /api/customer/profile`; file entries map field name -> file.
+  /// Multipart request for endpoints that accept file uploads. Laravel
+  /// form-method spoofing is used ("POST" + `_method=PUT`) because PHP does
+  /// not parse multipart bodies on non-POST verbs, which would leave every
+  /// field empty server-side; file entries map field name -> file.
   Future<dynamic> putMultipart(
     String path, {
     required Map<String, dynamic> fields,
     List<MapEntry<String, MultipartFile>>? files,
   }) async {
     final form = FormData();
+    form.fields.add(const MapEntry('_method', 'PUT'));
     fields.forEach((key, value) {
       form.fields.add(MapEntry(key, '$value'));
     });
@@ -105,7 +108,7 @@ class ApiClient {
         form.files.add(entry);
       }
     }
-    return _request(() => _dio.put(path, data: form));
+    return _request(() => _dio.post(path, data: form));
   }
 
   Future<dynamic> _request(Future<Response<dynamic>> Function() send) async {

@@ -116,7 +116,12 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final valid = _formKey.currentState!.validate();
+    // TEMPORARY DIAGNOSTIC - remove before release.
+    // ignore: avoid_print
+    print('[BOOK-DIAG] submit tapped: valid=$valid '
+        'seats=${_draft.selectedSeats.length}');
+    if (!valid) return;
 
     final passengers = <PassengerDraft>[];
     for (final seat in _draft.selectedSeats) {
@@ -138,17 +143,24 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         voucherId: _draft.voucherId,
         passengers: passengers,
       );
+      // TEMPORARY DIAGNOSTIC - remove before release.
+      // ignore: avoid_print
+      print('[BOOK-DIAG] created id=${booking.bookingId} '
+          'code=${booking.bookingCode}');
       if (!mounted) return;
-      context.pushNamed(
-        Routes.payment,
-        pathParameters: {'id': '${booking.bookingId}'},
-        extra: booking,
-      );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+        context.pushNamed(
+          Routes.payment,
+          pathParameters: {'id': '${booking.bookingId}'},
+          extra: booking,
+        );
+      } on ApiException catch (e) {
+        // TEMPORARY DIAGNOSTIC - remove before release.
+        // ignore: avoid_print
+        print('[BOOK-DIAG] api-error status=${e.statusCode} msg=${e.message}');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

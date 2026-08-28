@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
-import 'primajasa_logo.dart';
 
 /// Branded layout for the Login/Register screens: red header with the
 /// Primajasa logo + wordmark, then a scrollable white form card.
@@ -52,10 +51,19 @@ class AuthLayout extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  PrimajasaLogo(
-                    size: 72,
-                    showWordmark: true,
-                    wordmarkColor: Colors.white,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.spaceLG,
+                      vertical: AppTheme.spaceSM,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                    ),
+                    child: Image.asset(
+                      'assets/images/primajasa_logo.png',
+                      height: 44,
+                    ),
                   ),
                   SizedBox(height: AppTheme.spaceSM),
                   Text(

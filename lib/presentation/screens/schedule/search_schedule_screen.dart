@@ -152,6 +152,7 @@ class _SearchScheduleScreenState extends State<SearchScheduleScreen> {
                         ),
                       ),
                     ),
+                    const Divider(height: AppTheme.spaceMD, thickness: 1),
                     _RouteField(
                       label: 'Ke',
                       value: _query.destinationName,

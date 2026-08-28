@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// Primajasa brand theme (Material 3, blue/dark-red identity).
+/// Primajasa brand theme (Material 3, red/dark-red identity).
 class AppTheme {
   AppTheme._();
 
   // ── Brand Colors ──────────────────────────────────────────────
 
-  /// Primajasa brand blue (primary UI color).
-  static const Color primary = Color(0xFF2596BE);
+  /// Primajasa brand red (primary UI color).
+  static const Color primary = Color(0xFFA71920);
 
-  static const Color primaryDark = Color(0xFF1B6E94);
+  static const Color primaryDark = Color(0xFF8F141B);
 
-  static const Color primaryLight = Color(0xFFE8F4F8);
+  static const Color primaryLight = Color(0xFFF9E8E9);
 
   /// Primajasa secondary / dark red (accent, emphasis).
   static const Color secondary = Color(0xFF820000);
@@ -19,13 +19,13 @@ class AppTheme {
   /// Warm accent (gold/amber) for vouchers and highlights.
   static const Color accent = Color(0xFFFFB300);
 
-  static const Color background = Color(0xFFF5F6F8);
+  static const Color background = Color(0xFFF5F6F7);
 
   static const Color surface = Colors.white;
 
-  static const Color border = Color(0xFFE5E7EB);
+  static const Color border = Color(0xFFE2E4E7);
 
-  static const Color textPrimary = Color(0xFF1B1F24);
+  static const Color textPrimary = Color(0xFF202124);
 
   static const Color textSecondary = Color(0xFF6B7280);
 
@@ -86,7 +86,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           disabledBackgroundColor: primary.withValues(alpha: 0.5),
           disabledForegroundColor: Colors.white70,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(120, 52),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMD),
           ),
@@ -100,7 +100,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(88, 52),
           side: const BorderSide(color: primary, width: 1.4),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMD),

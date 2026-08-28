@@ -13,7 +13,9 @@ class AppConfig {
 
   /// Backend origin. Override here when testing against a LAN URL so
   /// physical devices can reach the API, e.g. `http://192.168.1.10:8000`.
-  static const String _apiOriginOverride = 'http://192.168.110.53:8000';
+  /// A loopback value also works over USB via `adb reverse tcp:8000 tcp:8000`
+  /// (independent of Wi-Fi subnet and firewall rules).
+  static const String _apiOriginOverride = 'http://192.168.1.21:8000';
 
   static const int _port = 8000;
 

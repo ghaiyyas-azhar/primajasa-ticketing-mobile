@@ -29,15 +29,22 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
 
   bool _holding = false;
 
+  // Created once so that selection setStates do not recreate the Future,
+  // which would reset the FutureBuilder (and with it the bottom bar) back
+  // to its loading state on every tap.
+  late Future<List<Seat>> _seatMapFuture = _loadSeatMap();
+
+  Future<List<Seat>> _loadSeatMap() =>
+      context.read<AppRepositories>().schedules.seatMap(widget.scheduleId);
+
   @override
   Widget build(BuildContext context) {
-    final repos = context.read<AppRepositories>();
-
     return Scaffold(
       appBar: AppBar(title: const Text('Pilih Kursi')),
       body: AsyncView<List<Seat>>(
-        future: repos.schedules.seatMap(widget.scheduleId),
-        onRetry: () => repos.schedules.seatMap(widget.scheduleId),
+        future: _seatMapFuture,
+        onRetry: () =>
+            setState(() => _seatMapFuture = _loadSeatMap()),
         builder: (context, seats) {
           _seats = seats;
           final schedule = widget.schedule;
@@ -306,10 +313,22 @@ class _SeatGrid extends StatelessWidget {
     );
   }
 
+  /// Accepts both "A10" and "10A" seat number conventions and returns
+  /// (rowNumber, columnLetters). The API/seeders emit digits-first numbers
+  /// while some fixtures use letters-first; both describe the same grid.
   (String?, String?) _parseSeatNumber(String seatNumber) {
-    final match = RegExp(r'^([A-Z]+)(\d+)$').firstMatch(seatNumber.trim());
-    if (match == null) return (null, null);
-    return (match.group(2), match.group(1));
+    final value = seatNumber.trim();
+    final lettersFirst =
+        RegExp(r'^([A-Z]+)(\d+)$').firstMatch(value);
+    if (lettersFirst != null) {
+      return (lettersFirst.group(2), lettersFirst.group(1));
+    }
+    final digitsFirst =
+        RegExp(r'^(\d+)([A-Z]+)$').firstMatch(value);
+    if (digitsFirst != null) {
+      return (digitsFirst.group(1), digitsFirst.group(2));
+    }
+    return (null, null);
   }
 
   int _compareRowKeys(String a, String b) {
@@ -386,8 +405,9 @@ class _SeatRow extends StatelessWidget {
   }
 
   String _columnOf(Seat seat) {
-    final match = RegExp(r'^([A-Z]+)\d+$').firstMatch(seat.seatNumber.trim());
-    return match?.group(1) ?? seat.seatNumber;
+    final match =
+        RegExp(r'[A-Z]+').firstMatch(seat.seatNumber.trim());
+    return match?.group(0) ?? seat.seatNumber;
   }
 }
 

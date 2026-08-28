@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme.dart';
 import '../../../services/auth_controller.dart';
-import '../../widgets/primajasa_logo.dart';
 
 /// Startup screen: restores the persisted session (token + `/me` check)
 /// then lets the router redirect to `/` or `/login`.
@@ -73,11 +72,16 @@ class _SplashScreenState extends State<SplashScreen>
               child: Column(
                 children: [
                   const Spacer(flex: 3),
-                  // Logo + wordmark
-                  const PrimajasaLogo(
-                    size: 96,
-                    showWordmark: true,
-                    wordmarkColor: Colors.white,
+                  // Logo mark on white surface (asset is red-on-transparent)
+                  Container(
+                    width: 104,
+                    height: 104,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    padding: const EdgeInsets.all(AppTheme.spaceLG),
+                    child: Image.asset('assets/images/primajasa_mark.png'),
                   ),
                   const SizedBox(height: AppTheme.spaceSM),
                   Text(

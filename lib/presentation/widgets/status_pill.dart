@@ -34,7 +34,7 @@ class StatusPill extends StatelessWidget {
       case 'paid':
         return ('Dibayar', const Color(0xFF047857), const Color(0xFFD1FAE5));
       case 'confirmed':
-        return ('Terkonfirmasi', const Color(0xFF1D4ED8), const Color(0xFFDBEAFE));
+        return ('Terkonfirmasi', const Color(0xFF047857), const Color(0xFFD1FAE5));
       case 'cancelled':
         return ('Dibatalkan', const Color(0xFFB91C1C), const Color(0xFFFEE2E2));
       case 'expired':
