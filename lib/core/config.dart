@@ -15,14 +15,13 @@ class AppConfig {
   /// physical devices can reach the API, e.g. `http://192.168.1.10:8000`.
   /// A loopback value also works over USB via `adb reverse tcp:8000 tcp:8000`
   /// (independent of Wi-Fi subnet and firewall rules).
-  static const String _apiOriginOverride = 'http://192.168.1.21:8000';
+  static const String _apiOriginOverride = 'http://192.168.1.22:8000';
 
   static const int _port = 8000;
 
   static const String localhostOrigin = 'http://localhost:$_port';
 
   static const String emulatorOrigin = 'http://10.0.2.2:$_port';
-
   static String get apiOrigin =>
       _apiOriginOverride.isNotEmpty
           ? _apiOriginOverride
