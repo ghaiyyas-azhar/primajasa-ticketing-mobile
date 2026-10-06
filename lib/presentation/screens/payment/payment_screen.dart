@@ -34,9 +34,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Booking? _booking;
 
-  bool _loading = true;
+  bool _loading = false;
+
+  bool _retrying = false;
+
+  bool _openingSnap = false;
 
   Object? _error;
+
+  /// True while any request or Snap session is in flight.
+  ///
+  /// Every action button reads this before firing, so a double tap (or a tap
+  /// on "Periksa Status" while a load is still running) is dropped instead of
+  /// starting a second parallel request.
+  bool get _busy => _loading || _retrying || _openingSnap;
+
+  bool get _deadlinePassed {
+    final deadline = _booking?.paymentDeadline;
+    return deadline != null && !deadline.isAfter(DateTime.now());
+  }
 
   @override
   void initState() {
@@ -46,24 +62,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _load() async {
+    if (_busy) return;
+
     final repos = context.read<AppRepositories>();
+
     setState(() {
       _loading = true;
       _error = null;
     });
+
     try {
-      final payment = await repos.payments.createForBooking(
-        widget.bookingId,
-      );
-      final booking = _booking ?? await repos.bookings.detail(widget.bookingId);
+      // Both values come from the server on every load: the booking carries
+      // the payment window the backend actually enforces (reusing the one
+      // handed over by the previous screen would keep showing a deadline
+      // that has already been extended or has already passed), and the
+      // payment endpoint is idempotent so a re-entry cannot double-order.
+      final booking = await repos.bookings.detail(widget.bookingId);
+      final payment = await repos.payments.createForBooking(widget.bookingId);
+
       if (!mounted) return;
+
       setState(() {
-        _payment = payment;
         _booking = booking;
+        _payment = payment;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         _error = e;
         _loading = false;
@@ -72,55 +98,119 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _openSnap() async {
+    if (_busy) return;
+
     final payment = _payment;
     if (payment == null || payment.snapToken.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Snap token tidak tersedia. Coba lagi nanti.'),
-        ),
-      );
+      _showMessage('Snap token tidak tersedia. Coba lagi nanti.');
       return;
     }
 
     final repos = context.read<AppRepositories>();
-    final result = await Navigator.of(context).push<Payment>(
-      MaterialPageRoute(
-        builder: (_) => _SnapWebviewScreen(
-          snapUrl: AppConfig.snapUrl(payment.snapToken),
-          paymentId: payment.paymentId,
-          repos: repos,
+
+    setState(() => _openingSnap = true);
+
+    Payment? result;
+    try {
+      result = await Navigator.of(context).push<Payment>(
+        MaterialPageRoute(
+          builder: (_) => _SnapWebviewScreen(
+            snapUrl: AppConfig.snapUrl(payment.snapToken),
+            paymentId: payment.paymentId,
+            repos: repos,
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      // The flag has to be cleared before the reload below, otherwise the
+      // `_busy` guard in `_load` would swallow it.
+      _openingSnap = false;
+      if (mounted) setState(() {});
+    }
 
     if (!mounted) return;
+
     if (result != null && result.isSuccess) {
       context.pushReplacementNamed(
         Routes.ticketDetail,
         pathParameters: {'id': '${widget.bookingId}'},
       );
-    } else {
-      await _load();
+      return;
     }
+
+    await _load();
   }
 
   Future<void> _retry() async {
+    if (_busy) return;
+
     final payment = _payment;
     if (payment == null) return;
+
     final repos = context.read<AppRepositories>();
+
+    setState(() => _retrying = true);
+
+    Object? failure;
+
     try {
       final newPayment = await repos.payments.retry(payment.paymentId);
-      if (!mounted) return;
-      setState(() => _payment = newPayment);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Snap token berhasil dibuat ulang.')),
-      );
+      if (mounted) {
+        setState(() => _payment = newPayment);
+        _showMessage('Snap token berhasil dibuat ulang.');
+      }
     } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      failure = e;
+    } finally {
+      _retrying = false;
+      if (mounted) setState(() {});
     }
+
+    if (failure == null) return;
+    if (!mounted) return;
+
+    _showMessage(_describe(failure));
+
+    // The refusal usually means the server moved on (the window closed, or
+    // the payment settled elsewhere). Re-read so the buttons below match
+    // what the backend will actually accept.
+    await _load();
+  }
+
+  /// User-facing text for a failed request.
+  ///
+  /// A 422 puts the actionable sentence in `errors`, never in `message` —
+  /// reading `message` alone would show "Validation failed." instead of the
+  /// reason the payment was refused.
+  String _describe(Object error) {
+    if (error is! ApiException) return error.toString();
+
+    final detail = _firstFieldError(error, 'booking') ??
+        _firstFieldError(error, 'payment');
+
+    if (detail != null) return detail;
+
+    if (error.isRateLimited) {
+      return 'Terlalu banyak permintaan. Tunggu beberapa saat lalu coba lagi.';
+    }
+
+    if (error.isConflict) {
+      return '${error.message} Muat ulang untuk melihat status terbaru.';
+    }
+
+    return error.message;
+  }
+
+  String? _firstFieldError(ApiException error, String field) {
+    final messages = error.fieldErrors[field];
+    if (messages == null || messages.isEmpty) return null;
+    return messages.first;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -168,7 +258,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               const Text('Gagal memuat data', style: AppText.title),
               const SizedBox(height: AppTheme.spaceSM),
               Text(
-                _error.toString(),
+                _describe(_error!),
                 style: AppText.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -195,8 +285,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
 
     final amount = _booking?.totalPrice ?? payment.amount;
-    final isSuccess = payment.isSuccess;
-    final isRetryable = payment.isRetryable;
 
     return ListView(
       padding: const EdgeInsets.all(AppTheme.spaceLG),
@@ -239,75 +327,165 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         ),
         const SizedBox(height: AppTheme.spaceMD),
-        Container(
-          padding: const EdgeInsets.all(AppTheme.spaceMD),
-          decoration: BoxDecoration(
-            color: AppTheme.primaryLight,
-            borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                size: 18,
-                color: AppTheme.primary,
-              ),
-              const SizedBox(width: AppTheme.spaceSM),
-              Expanded(
-                child: Text(
-                  'Pembayaran melalui Midtrans (Virtual Account, QRIS, dan metode '
-                  'lainnya). Batas waktu 15 menit.',
-                  style: AppText.caption.copyWith(color: AppTheme.primaryDark),
-                ),
-              ),
-            ],
+        _Notice(text: _windowText, tone: AppTheme.primary),
+        const SizedBox(height: AppTheme.spaceXXL),
+        ..._buildActions(payment),
+      ],
+    );
+  }
+
+  /// Authoritative payment window, read from the booking the server just
+  /// returned. The old copy said "Batas waktu 15 menit" no matter what the
+  /// backend actually enforces.
+  String get _windowText {
+    const gateway = 'Pembayaran melalui Midtrans (Virtual Account, QRIS, dan '
+        'metode lainnya).';
+    final deadline = _booking?.paymentDeadline;
+
+    if (deadline == null) return gateway;
+
+    if (!deadline.isAfter(DateTime.now())) {
+      return '$gateway Batas waktu pembayaran sudah lewat.';
+    }
+
+    final minutes = deadline.difference(DateTime.now()).inMinutes;
+    final left = minutes < 1 ? 'kurang dari 1 menit' : '$minutes menit';
+    return '$gateway Sisa waktu $left (batas ${Fmt.time(deadline)}).';
+  }
+
+  String _statusLabel(Payment payment) {
+    switch (payment.paymentStatus) {
+      case 'paid':
+        return 'berhasil';
+      case 'failed':
+        return 'gagal';
+      case 'expired':
+        return 'kedaluwarsa';
+      case 'cancelled':
+        return 'dibatalkan';
+      case 'refunded':
+        return 'dikembalikan';
+      default:
+        return 'menunggu pembayaran';
+    }
+  }
+
+  List<Widget> _buildActions(Payment payment) {
+    if (payment.isSuccess) {
+      return [
+        SizedBox(
+          height: 52,
+          child: ElevatedButton.icon(
+            onPressed: _busy
+                ? null
+                : () => context.pushReplacementNamed(
+                      Routes.ticketDetail,
+                      pathParameters: {'id': '${widget.bookingId}'},
+                    ),
+            icon: const Icon(Icons.confirmation_number_rounded),
+            label: const Text('Lihat Tiket'),
           ),
         ),
-        const SizedBox(height: AppTheme.spaceXXL),
-        if (isSuccess)
-          SizedBox(
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: () => context.pushReplacementNamed(
-                Routes.ticketDetail,
-                pathParameters: {'id': '${widget.bookingId}'},
-              ),
-              icon: const Icon(Icons.confirmation_number_rounded),
-              label: const Text('Lihat Tiket'),
-            ),
-          )
-        else if (isRetryable)
-          SizedBox(
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: _openSnap,
-              icon: const Icon(Icons.payment_rounded),
-              label: Text(
-                payment.isFailed ? 'Bayar Ulang' : 'Bayar Sekarang',
-              ),
-            ),
-          )
-        else
-          SizedBox(
-            height: 52,
-            child: ElevatedButton.icon(
-              onPressed: _retry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Buat Snap Token Baru'),
-            ),
+      ];
+    }
+
+    final actions = <Widget>[];
+
+    if (_deadlinePassed) {
+      // The backend answers 422 for both create and retry once the window is
+      // closed, so offering a button here would only produce an error.
+      actions.add(
+        const _Notice(
+          text: 'Batas waktu pembayaran sudah lewat. Buat booking baru untuk '
+              'memesan kembali.',
+          tone: AppTheme.error,
+        ),
+      );
+    } else if (payment.isRetryable && payment.snapToken.isNotEmpty) {
+      actions.add(
+        SizedBox(
+          height: 52,
+          child: ElevatedButton.icon(
+            onPressed: _busy ? null : _openSnap,
+            icon: const Icon(Icons.payment_rounded),
+            label: Text(payment.isFailed ? 'Bayar Ulang' : 'Bayar Sekarang'),
           ),
-        if (!isSuccess) ...[
-          const SizedBox(height: AppTheme.spaceMD),
-          SizedBox(
-            height: 52,
-            child: OutlinedButton.icon(
-              onPressed: _load,
-              icon: const Icon(Icons.sync_rounded),
-              label: const Text('Periksa Status Pembayaran'),
+        ),
+      );
+    } else if (payment.isRetryable) {
+      actions.add(
+        SizedBox(
+          height: 52,
+          child: ElevatedButton.icon(
+            onPressed: _busy ? null : _retry,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Buat Snap Token Baru'),
+          ),
+        ),
+      );
+    } else {
+      actions.add(
+        _Notice(
+          text: 'Pembayaran ini sudah ${_statusLabel(payment)}. Silakan buat '
+              'booking baru untuk memesan kembali.',
+          tone: AppTheme.error,
+        ),
+      );
+    }
+
+    actions.add(const SizedBox(height: AppTheme.spaceMD));
+    actions.add(
+      SizedBox(
+        height: 52,
+        child: OutlinedButton.icon(
+          onPressed: _busy ? null : _load,
+          icon: const Icon(Icons.sync_rounded),
+          label: const Text('Periksa Status Pembayaran'),
+        ),
+      ),
+    );
+
+    return actions;
+  }
+}
+
+/// Inline informational banner used for the payment window and for terminal
+/// payment states.
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text, required this.tone});
+
+  final String text;
+
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final isError = tone == AppTheme.error;
+
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.spaceMD),
+      decoration: BoxDecoration(
+        color: isError ? const Color(0xFFFDECEC) : AppTheme.primaryLight,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isError
+                ? Icons.warning_amber_rounded
+                : Icons.info_outline_rounded,
+            size: 18,
+            color: tone,
+          ),
+          const SizedBox(width: AppTheme.spaceSM),
+          Expanded(
+            child: Text(
+              text,
+              style: AppText.caption.copyWith(color: tone),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -380,7 +558,7 @@ class _TripRow extends StatelessWidget {
 
 /// Full-screen Midtrans Snap webview. Polls payment status every few seconds
 /// and pops with the terminal [Payment] once the transaction settles
-/// (success/expired/failed/cancelled/refunded).
+/// (paid/expired/failed/cancelled/refunded).
 class _SnapWebviewScreen extends StatefulWidget {
   const _SnapWebviewScreen({
     required this.snapUrl,

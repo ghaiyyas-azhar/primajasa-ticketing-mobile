@@ -156,7 +156,7 @@ class _Avatar extends StatelessWidget {
       radius: 32,
       backgroundColor: AppTheme.primaryLight,
       backgroundImage: hasAvatar
-          ? NetworkImage('${AppConfig.apiOrigin}/$avatarPath')
+          ? NetworkImage(AppConfig.storageUrl(avatarPath))
           : null,
       child: hasAvatar
           ? null

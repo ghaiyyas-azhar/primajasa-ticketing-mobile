@@ -218,7 +218,7 @@ class _AvatarPreview extends StatelessWidget {
         backgroundColor: AppTheme.primaryLight,
         foregroundImage: picked != null ? FileImage(File(picked!.path)) : null,
         backgroundImage: picked == null && avatarPath != null
-            ? NetworkImage('${AppConfig.apiOrigin}/$avatarPath')
+            ? NetworkImage(AppConfig.storageUrl(avatarPath))
             : null,
         child: picked == null && (avatarPath == null || avatarPath.isEmpty)
             ? Text(

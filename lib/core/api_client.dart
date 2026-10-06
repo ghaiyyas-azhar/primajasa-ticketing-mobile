@@ -29,6 +29,10 @@ class ApiException implements Exception {
 
   bool get isValidation => statusCode == 422;
 
+  /// Seat/hold state conflict: the request was valid but the resource is in a
+  /// different state (e.g. another customer holds the seat).
+  bool get isConflict => statusCode == 409;
+
   bool get isRateLimited => statusCode == 429;
 
   /// First message for [field], falling back to [message].
@@ -75,6 +79,17 @@ class ApiClient {
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
       _request(() => _dio.get(path, queryParameters: query));
+
+  /// Like [get] but returns the full envelope (or the raw body) instead of
+  /// unwrapping `data`, so callers can read sibling metadata keys.
+  Future<dynamic> getRaw(String path, {Map<String, dynamic>? query}) async {
+    try {
+      final response = await _dio.get(path, queryParameters: query);
+      return response.data;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
 
   Future<dynamic> post(
     String path, {

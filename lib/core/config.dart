@@ -15,8 +15,7 @@ class AppConfig {
   /// physical devices can reach the API, e.g. `http://192.168.1.10:8000`.
   /// A loopback value also works over USB via `adb reverse tcp:8000 tcp:8000`
   /// (independent of Wi-Fi subnet and firewall rules).
-  static const String _apiOriginOverride = 'http://192.168.1.22:8000';
-
+  static const String _apiOriginOverride = 'http://192.168.1.105:8000';
   static const int _port = 8000;
 
   static const String localhostOrigin = 'http://localhost:$_port';
@@ -33,6 +32,25 @@ class AppConfig {
   }
 
   static String get apiBaseUrl => '$apiOrigin/api';
+
+  /// Absolute URL for a file on Laravel's `public` disk.
+  ///
+  /// Uploads (`avatar`, `foto_bus`) are stored via `->store($folder, 'public')`,
+  /// so the API returns a disk-relative path such as `avatars/x.jpg` while the
+  /// file is actually served from `/storage/avatars/x.jpg` (requires
+  /// `php artisan storage:link`). Values that are already absolute URLs or
+  /// `data:` URIs are passed through untouched.
+  static String storageUrl(String path) {
+    if (path.isEmpty) return path;
+    if (path.startsWith('http://') ||
+        path.startsWith('https://') ||
+        path.startsWith('data:')) {
+      return path;
+    }
+    final normalized = path.startsWith('/') ? path.substring(1) : path;
+    if (normalized.startsWith('storage/')) return '$apiOrigin/$normalized';
+    return '$apiOrigin/storage/$normalized';
+  }
 
   /// Midtrans Snap virtual-account redirect host (sandbox).
   ///

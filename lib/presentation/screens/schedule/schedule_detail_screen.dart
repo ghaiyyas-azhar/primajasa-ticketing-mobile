@@ -27,15 +27,27 @@ class ScheduleDetailScreen extends StatefulWidget {
 }
 
 class _ScheduleDetailScreenState extends State<ScheduleDetailScreen> {
+  // Held in State (not built inline) so that rebuilding does not re-issue
+  // GET /customer/schedules/{id} on every frame, and so onRetry can swap the
+  // Future and force the AsyncView to rebuild.
+  late Future<Schedule> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<Schedule> _load() =>
+      context.read<AppRepositories>().schedules.detail(widget.scheduleId);
+
   @override
   Widget build(BuildContext context) {
-    final repos = context.read<AppRepositories>();
-
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Jadwal')),
       body: AsyncView<Schedule>(
-        future: repos.schedules.detail(widget.scheduleId),
-        onRetry: () => repos.schedules.detail(widget.scheduleId),
+        future: _future,
+        onRetry: () => setState(() => _future = _load()),
         builder: (context, schedule) {
           final seatsAvailable = schedule.availableSeats > 0;
           return ListView(
@@ -226,7 +238,7 @@ class _FacilityCard extends StatelessWidget {
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: Image.network(
-                    '${AppConfig.apiOrigin}/$fotoBus',
+                    AppConfig.storageUrl(fotoBus),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
                       color: AppTheme.background,

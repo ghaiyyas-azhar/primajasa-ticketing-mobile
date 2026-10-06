@@ -50,7 +50,7 @@ class StatusPill extends StatelessWidget {
     switch (status) {
       case 'pending':
         return ('Pending', const Color(0xFFB45309), const Color(0xFFFEF3C7));
-      case 'success':
+      case 'paid':
         return ('Berhasil', const Color(0xFF047857), const Color(0xFFD1FAE5));
       case 'expired':
         return ('Kedaluwarsa', const Color(0xFF6B7280), const Color(0xFFF3F4F6));

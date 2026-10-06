@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -8,9 +10,14 @@ import '../../../core/formatters.dart';
 import '../../../core/theme.dart';
 import '../../../data/models/schedule.dart';
 import '../../../data/models/seat.dart';
+import '../../../data/repositories/schedule_repository.dart';
 import '../../widgets/async_view.dart';
 
 /// Interactive seat map from `GET /schedules/{id}/seat-map`.
+///
+/// Seat state is always server-authoritative: the map is refetched on entry,
+/// on resume, after every hold/release, and while a countdown is running, so a
+/// hold that lapses or is taken by another customer never leaves stale UI.
 class SeatMapScreen extends StatefulWidget {
   const SeatMapScreen({super.key, required this.scheduleId, this.schedule});
 
@@ -22,55 +29,144 @@ class SeatMapScreen extends StatefulWidget {
   State<SeatMapScreen> createState() => _SeatMapScreenState();
 }
 
-class _SeatMapScreenState extends State<SeatMapScreen> {
+class _SeatMapScreenState extends State<SeatMapScreen>
+    with WidgetsBindingObserver {
   final Set<int> _selectedIds = {};
 
   List<Seat> _seats = [];
 
+  /// Backend-authoritative hold duration, surfaced in the countdown banner.
+  int? _holdDurationMinutes;
+
   bool _holding = false;
 
-  // Created once so that selection setStates do not recreate the Future,
-  // which would reset the FutureBuilder (and with it the bottom bar) back
-  // to its loading state on every tap.
-  late Future<List<Seat>> _seatMapFuture = _loadSeatMap();
+  bool _releasing = false;
 
-  Future<List<Seat>> _loadSeatMap() =>
+  Timer? _ticker;
+
+  /// Created once so that selection setStates do not recreate the Future,
+  /// which would reset the FutureBuilder (and with it the bottom bar) back
+  /// to its loading state on every tap. Assigned in initState because
+  /// `context.read` is not usable from a State field initializer.
+  late Future<SeatMapResult> _seatMapFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _seatMapFuture = _loadSeatMap();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Returning to the app can mean minutes passed while backgrounded, so any
+    // hold may have lapsed. Re-read the authoritative state instead of
+    // trusting what was rendered before.
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<SeatMapResult> _loadSeatMap() =>
       context.read<AppRepositories>().schedules.seatMap(widget.scheduleId);
+
+  void _refresh() {
+    if (!mounted) return;
+    setState(() => _seatMapFuture = _loadSeatMap());
+  }
+
+  /// Silently reload the map and drop selections that are no longer valid.
+  Future<void> _reloadAndPrune() async {
+    try {
+      final result = await _loadSeatMap();
+      if (!mounted) return;
+      setState(() {
+        _seats = result.seats;
+        _holdDurationMinutes = result.holdDurationMinutes;
+        final selectable = result.seats
+            .where((s) => s.isAvailable || s.isMyActiveHold)
+            .map((s) => s.seatId)
+            .toSet();
+        _selectedIds.removeWhere((id) => !selectable.contains(id));
+      });
+    } catch (_) {
+      // A background refresh failure must not break the current view.
+    }
+  }
+
+  /// Ticks once a second while any countdown is visible so the label stays
+  /// accurate, and refetches whenever a hold lapses.
+  void _syncTicker() {
+    final hasCountdown = _seats.any((s) => s.holdSecondsLeft != null);
+
+    if (!hasCountdown) {
+      _ticker?.cancel();
+      _ticker = null;
+      return;
+    }
+
+    _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (!mounted) return;
+      final lapsed = _seats.any((s) => s.holdSecondsLeft == 0);
+      setState(() {});
+      if (lapsed) {
+        _ticker?.cancel();
+        _ticker = null;
+        await _reloadAndPrune();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Pilih Kursi')),
-      body: AsyncView<List<Seat>>(
+      body: AsyncView<SeatMapResult>(
         future: _seatMapFuture,
-        onRetry: () =>
-            setState(() => _seatMapFuture = _loadSeatMap()),
-        builder: (context, seats) {
-          _seats = seats;
+        onRetry: _refresh,
+        builder: (context, result) {
+          _seats = result.seats;
+          _holdDurationMinutes = result.holdDurationMinutes;
+          _syncTicker();
           final schedule = widget.schedule;
           return Column(
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(AppTheme.spaceLG),
-                  physics: const BouncingScrollPhysics(),
-                  children: [
-                    const _SeatMapLegend(),
-                    const SizedBox(height: AppTheme.spaceXL),
-                    _SeatGrid(
-                      seats: seats,
-                      selectedIds: _selectedIds,
-                      onToggle: _toggle,
+                child: RefreshIndicator(
+                  onRefresh: _reloadAndPrune,
+                  child: ListView(
+                    padding: const EdgeInsets.all(AppTheme.spaceLG),
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
                     ),
-                    const SizedBox(height: AppTheme.spaceSM),
-                    Center(
-                      child: Text(
-                        'Sentuh kursi yang tersedia untuk memilih.',
-                        style: AppText.caption,
+                    children: [
+                      const _SeatMapLegend(),
+                      const SizedBox(height: AppTheme.spaceXL),
+                      _HoldBanner(
+                        seats: _seats,
+                        holdDurationMinutes: _holdDurationMinutes,
                       ),
-                    ),
-                    const SizedBox(height: AppTheme.spaceXXL),
-                  ],
+                      const SizedBox(height: AppTheme.spaceSM),
+                      _SeatGrid(
+                        seats: _seats,
+                        selectedIds: _selectedIds,
+                        onToggle: _toggle,
+                      ),
+                      const SizedBox(height: AppTheme.spaceSM),
+                      Center(
+                        child: Text(
+                          'Sentuh kursi yang tersedia untuk memilih.',
+                          style: AppText.caption,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.spaceXXL),
+                    ],
+                  ),
                 ),
               ),
               _BottomBar(
@@ -89,7 +185,17 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
   }
 
   void _toggle(Seat seat) {
-    if (_holding) return;
+    if (_holding || _releasing) return;
+
+    // Tapping a seat this customer already holds releases it, so a hold is
+    // never silently left running until expiry.
+    if (seat.isMyActiveHold && !_selectedIds.contains(seat.seatId)) {
+      _release(seat);
+      return;
+    }
+
+    if (!seat.isAvailable && !seat.isMyActiveHold) return;
+
     setState(() {
       if (_selectedIds.contains(seat.seatId)) {
         _selectedIds.remove(seat.seatId);
@@ -99,7 +205,45 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
     });
   }
 
+  Future<void> _release(Seat seat) async {
+    final repos = context.read<AppRepositories>();
+
+    setState(() {
+      _releasing = true;
+      _selectedIds.remove(seat.seatId);
+    });
+
+    String message;
+    Color background;
+
+    try {
+      await repos.seats.release(seat.seatId, scheduleId: widget.scheduleId);
+      message = 'Kursi ${seat.seatNumber} dilepas.';
+      background = AppTheme.primary;
+    } on ApiException catch (e) {
+      message = _holdErrorMessage(e, fallback: 'Gagal melepas kursi.');
+      background = AppTheme.error;
+    } catch (_) {
+      message = 'Gagal melepas kursi. Silakan coba lagi.';
+      background = AppTheme.error;
+    }
+
+    if (!mounted) return;
+    setState(() => _releasing = false);
+
+    await _reloadAndPrune();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: background),
+    );
+  }
+
   Future<void> _continue() async {
+    // Re-entry guard: the button is disabled while holds are in flight, but
+    // a second tap can land before that rebuild reaches the render tree.
+    if (_holding || _releasing) return;
+
     final schedule = widget.schedule;
     if (schedule == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -123,11 +267,17 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
 
     for (final seat in selected) {
       try {
-        final held = await repos.seats.hold(seat.seatId);
+        final held = await repos.seats.hold(
+          seat.seatId,
+          scheduleId: widget.scheduleId,
+        );
         heldSeats.add(held);
       } on ApiException catch (e) {
         holdFailed = true;
-        holdError = e.message;
+        holdError = _holdErrorMessage(
+          e,
+          fallback: 'Gagal menahan kursi. Silakan pilih kursi lain.',
+        );
         break;
       } catch (_) {
         holdFailed = true;
@@ -139,15 +289,23 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
 
     if (!mounted) return;
 
+    // A partial hold must not be left behind: release what was already taken,
+    // then show the authoritative map.
     if (holdFailed) {
       setState(() => _holding = false);
-      // Reload seat map to reflect updated seat statuses
-      final freshSeats = await repos.schedules.seatMap(widget.scheduleId);
+      for (final held in heldSeats) {
+        try {
+          await repos.seats.release(
+            held.seatId,
+            scheduleId: widget.scheduleId,
+          );
+        } catch (_) {
+          // Best effort: the hold expires on its own regardless.
+        }
+      }
       if (!mounted) return;
-      setState(() {
-        _seats = freshSeats;
-        _selectedIds.clear();
-      });
+      await _reloadAndPrune();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(holdError),
@@ -158,9 +316,82 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
     }
 
     setState(() => _holding = false);
-    context.pushNamed(
+    await context.pushNamed(
       Routes.bookingForm,
       extra: BookingDraft(schedule: schedule, selectedSeats: heldSeats),
+    );
+    // Returning to this route means the form was left: a seat conflict pops
+    // straight back here, and so does backing out after payment. Either way
+    // the holds on screen may now be taken, booked or released, so the
+    // authoritative map is re-read instead of trusting the stale one.
+    if (!mounted) return;
+    await _reloadAndPrune();
+  }
+
+  /// Maps a backend hold/release failure to a specific, actionable message.
+  String _holdErrorMessage(ApiException e, {required String fallback}) {
+    if (e.isConflict) {
+      return 'Kursi sudah di-hold pelanggan lain. Pilih kursi lain.';
+    }
+
+    if (e.isRateLimited) {
+      return 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.';
+    }
+
+    if (e.isValidation && e.fieldErrors['seat'] != null) {
+      return e.fieldErrors['seat']!.first;
+    }
+
+    return e.message.isEmpty ? fallback : e.message;
+  }
+}
+
+/// Shows the remaining time on this customer's active holds using the
+/// backend-published duration.
+class _HoldBanner extends StatelessWidget {
+  const _HoldBanner({required this.seats, this.holdDurationMinutes});
+
+  final List<Seat> seats;
+
+  final int? holdDurationMinutes;
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = seats.where((s) => s.holdSecondsLeft != null).toList();
+    if (mine.isEmpty) return const SizedBox.shrink();
+
+    final soonest = mine
+        .map((s) => s.holdSecondsLeft!)
+        .reduce((a, b) => a < b ? a : b);
+    final mm = (soonest ~/ 60).toString().padLeft(2, '0');
+    final ss = (soonest % 60).toString().padLeft(2, '0');
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: AppTheme.spaceSM),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.spaceLG,
+        vertical: AppTheme.spaceSM,
+      ),
+      decoration: BoxDecoration(
+        color: AppTheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+        border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.timer_outlined, size: 16, color: AppTheme.primary),
+          const SizedBox(width: AppTheme.spaceSM),
+          Expanded(
+            child: Text(
+              '${mine.length} kursi Anda di-hold '
+              '${holdDurationMinutes == null ? '' : 'untuk $holdDurationMinutes menit'}. '
+              'Sisa waktu $mm:$ss. Sentuh kursi untuk melepas.',
+              style: AppText.caption,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -208,7 +439,8 @@ class _SeatMapLegend extends StatelessWidget {
         children: [
           item(Colors.white, 'Tersedia'),
           item(AppTheme.primary, 'Dipilih'),
-          item(const Color(0xFF9CA3AF), 'Hold'),
+          item(AppTheme.primary.withValues(alpha: 0.45), 'Hold Anda'),
+          item(const Color(0xFF9CA3AF), 'Hold orang lain'),
           item(AppTheme.textSecondary, 'Terisi'),
         ],
       ),
@@ -436,20 +668,25 @@ class _SeatBox extends StatelessWidget {
 
     final isAvailable = seat!.isAvailable;
     final isBooked = seat!.isBooked;
+    final isMine = seat!.isMyActiveHold;
+    final isForeignHold = seat!.isHeld && !isMine;
+    final isTappable = isAvailable || isMine;
 
     final Color color;
     if (selected) {
       color = AppTheme.primary;
     } else if (isBooked) {
       color = AppTheme.textSecondary;
-    } else if (!isAvailable) {
+    } else if (isMine) {
+      color = AppTheme.primary.withValues(alpha: 0.45);
+    } else if (isForeignHold) {
       color = const Color(0xFF9CA3AF);
     } else {
       color = Colors.white;
     }
 
     return InkWell(
-      onTap: isAvailable ? onTap : null,
+      onTap: isTappable ? onTap : null,
       borderRadius: BorderRadius.circular(AppTheme.radiusSM),
       child: Container(
         width: 36,

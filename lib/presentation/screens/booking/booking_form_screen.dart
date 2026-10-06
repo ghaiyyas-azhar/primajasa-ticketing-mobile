@@ -116,11 +116,12 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   }
 
   Future<void> _submit() async {
+    // Re-entry guard: the button is disabled while a request is in flight,
+    // but the rebuild that disables it has not necessarily happened yet when
+    // a second tap lands, so the flag is checked here as well.
+    if (_submitting) return;
+
     final valid = _formKey.currentState!.validate();
-    // TEMPORARY DIAGNOSTIC - remove before release.
-    // ignore: avoid_print
-    print('[BOOK-DIAG] submit tapped: valid=$valid '
-        'seats=${_draft.selectedSeats.length}');
     if (!valid) return;
 
     final passengers = <PassengerDraft>[];
@@ -143,27 +144,44 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         voucherId: _draft.voucherId,
         passengers: passengers,
       );
-      // TEMPORARY DIAGNOSTIC - remove before release.
-      // ignore: avoid_print
-      print('[BOOK-DIAG] created id=${booking.bookingId} '
-          'code=${booking.bookingCode}');
       if (!mounted) return;
-        context.pushNamed(
-          Routes.payment,
-          pathParameters: {'id': '${booking.bookingId}'},
-          extra: booking,
-        );
-      } on ApiException catch (e) {
-        // TEMPORARY DIAGNOSTIC - remove before release.
-        // ignore: avoid_print
-        print('[BOOK-DIAG] api-error status=${e.statusCode} msg=${e.message}');
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+      context.pushNamed(
+        Routes.payment,
+        pathParameters: {'id': '${booking.bookingId}'},
+        extra: booking,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_submitErrorMessage(e))),
+      );
+      // The seats this form was built on are no longer held, so the form
+      // cannot be submitted again; return to the map, which reloads the
+      // authoritative seat state when this route is popped.
+      if (e.isConflict) {
+        context.pop();
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  /// Specific message for a failed submit. A validation failure carries the
+  /// real reason in `errors`, not in the envelope's generic message.
+  String _submitErrorMessage(ApiException e) {
+    if (e.isConflict) {
+      return '${e.message} Silakan pilih kursi kembali.';
+    }
+
+    if (e.isRateLimited) {
+      return 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.';
+    }
+
+    if (e.isValidation && e.fieldErrors.isNotEmpty) {
+      return e.fieldErrors.values.first.first;
+    }
+
+    return e.message;
   }
 
   @override

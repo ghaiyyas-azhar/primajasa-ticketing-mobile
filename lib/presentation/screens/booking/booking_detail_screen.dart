@@ -26,14 +26,27 @@ class BookingDetailScreen extends StatefulWidget {
 class _BookingDetailScreenState extends State<BookingDetailScreen> {
   bool _cancelling = false;
 
+  // Held in State (not built inline) so that the _cancelling setStates do not
+  // re-issue GET /customer/bookings/{id} and swap the body for a spinner, and
+  // so onRetry can swap the Future and force the AsyncView to rebuild.
+  late Future<Booking> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<Booking> _load() =>
+      context.read<AppRepositories>().bookings.detail(widget.bookingId);
+
   @override
   Widget build(BuildContext context) {
-    final repos = context.read<AppRepositories>();
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Booking')),
       body: AsyncView<Booking>(
-        future: repos.bookings.detail(widget.bookingId),
-        onRetry: () => repos.bookings.detail(widget.bookingId),
+        future: _future,
+        onRetry: () => setState(() => _future = _load()),
         builder: (context, booking) {
           final schedule = booking.schedule;
           return ListView(

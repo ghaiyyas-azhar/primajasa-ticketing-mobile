@@ -2,8 +2,9 @@ import 'booking.dart';
 
 /// Payment (table `payments`, primary key `payment_id`).
 ///
-/// `payment_status`: `pending` | `success` | `expired` | `failed` |
-/// `cancelled` | `refunded`.
+/// `payment_status`: `pending` | `paid` | `expired` | `failed` |
+/// `cancelled` | `refunded`. The backend writes `paid` on a settled
+/// transaction — there is no `success` status.
 class Payment {
   const Payment({
     required this.paymentId,
@@ -40,7 +41,7 @@ class Payment {
 
   bool get isPending => paymentStatus == 'pending';
 
-  bool get isSuccess => paymentStatus == 'success';
+  bool get isSuccess => paymentStatus == 'paid';
 
   bool get isExpired => paymentStatus == 'expired';
 

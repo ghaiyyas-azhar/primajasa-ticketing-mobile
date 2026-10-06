@@ -5,6 +5,18 @@ import '../models/rute.dart';
 import '../models/schedule.dart';
 import '../models/seat.dart';
 
+/// Seat map payload plus the backend-authoritative hold duration.
+class SeatMapResult {
+  const SeatMapResult({required this.seats, this.holdDurationMinutes});
+
+  final List<Seat> seats;
+
+  /// Minutes a hold lasts, as published by the backend. Null when the server
+  /// did not report it, in which case callers fall back to the per-seat
+  /// `hold_expires_at` timestamps.
+  final int? holdDurationMinutes;
+}
+
 /// `GET /api/customer/schedules/*`, `routes/*`, `locations/*`.
 class ScheduleRepository {
   ScheduleRepository(this._client);
@@ -43,11 +55,18 @@ class ScheduleRepository {
   }
 
   /// `GET /schedules/{schedule}/seat-map` — every seat of the schedule.
-  Future<List<Seat>> seatMap(int scheduleId) async {
-    final data = await _client.get(
+  ///
+  /// [SeatMapResult.holdDurationMinutes] is the backend-authoritative hold
+  /// duration, so the countdown never relies on a hardcoded client value.
+  Future<SeatMapResult> seatMap(int scheduleId) async {
+    final response = await _client.getRaw(
       '/customer/schedules/$scheduleId/seat-map',
     );
-    return _seatList(data);
+    final body = response is Map<String, dynamic> ? response : const {};
+    return SeatMapResult(
+      seats: _seatList(body['data']),
+      holdDurationMinutes: _intOrNull(body['hold_duration_minutes']),
+    );
   }
 
   /// `GET /schedules/{schedule}/available-seats` — seats currently available.
@@ -64,6 +83,13 @@ class ScheduleRepository {
         .whereType<Map<String, dynamic>>()
         .map(Seat.fromJson)
         .toList();
+  }
+
+  int? _intOrNull(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
   }
 
   /// `GET /locations` — filterable location list.
