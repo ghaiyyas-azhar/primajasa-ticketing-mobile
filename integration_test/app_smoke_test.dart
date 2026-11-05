@@ -8,14 +8,21 @@ void main() {
 
   testWidgets('Primajasa app smoke test', (tester) async {
     app.main();
+    await tester.pump();
 
-    await tester.pumpAndSettle(
-      const Duration(seconds: 10),
-    );
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    while (DateTime.now().isBefore(deadline)) {
+      await tester.pump(const Duration(milliseconds: 250));
+      final loginVisible = find.text('Masuk').evaluate().isNotEmpty;
+      final homeVisible = find.text('Cari Tiket Bus').evaluate().isNotEmpty;
+      if (loginVisible || homeVisible) break;
+    }
 
-    expect(
-      find.text('Masuk'),
-      findsWidgets,
-    );
+    final loginVisible = find.text('Masuk').evaluate().isNotEmpty;
+    final homeVisible = find.text('Cari Tiket Bus').evaluate().isNotEmpty;
+    expect(loginVisible || homeVisible, isTrue,
+        reason: 'Expected login or authenticated customer home screen.');
+
+
   });
 }

@@ -74,6 +74,21 @@ class ProfileScreen extends StatelessWidget {
                   title: 'Tiket Saya',
                   onTap: () => context.pushNamed(Routes.tickets),
                 ),
+                _MenuTile(
+                  icon: Icons.help_outline_rounded,
+                  title: 'FAQ / Bantuan',
+                  onTap: () => context.pushNamed(Routes.customerSupport),
+                ),
+                _MenuTile(
+                  icon: Icons.notifications_outlined,
+                  title: 'Notifikasi',
+                  onTap: () => context.pushNamed(Routes.notifications),
+                ),
+                _MenuTile(
+                  icon: Icons.settings_outlined,
+                  title: 'Pengaturan',
+                  onTap: () => context.pushNamed(Routes.settings),
+                ),
                 const SizedBox(height: AppTheme.spaceSM),
                 Container(
                   decoration: BoxDecoration(

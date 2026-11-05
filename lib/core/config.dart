@@ -4,34 +4,76 @@ import 'package:flutter/foundation.dart';
 
 /// App-level configuration.
 ///
-/// The Laravel backend is served from `APP_URL` in the project `.env`
-/// (default `http://localhost:8000`). Per-platform resolution is required
-/// because the Android emulator reaches the host machine via `10.0.2.2`
-/// while desktop/iOS simulators use `localhost`.
+/// Backend origin is resolved in this order:
+/// 1. `APP_BACKEND_URL` from `--dart-define` (recommended for production/staging)
+/// 2. Platform-based defaults for local development:
+///    - Android emulator: `http://10.0.2.2:8000`
+///    - Web/desktop/iOS: `http://localhost:8000`
 class AppConfig {
   AppConfig._();
 
-  /// Backend origin. Override here when testing against a LAN URL so
-  /// physical devices can reach the API, e.g. `http://192.168.1.10:8000`.
-  /// A loopback value also works over USB via `adb reverse tcp:8000 tcp:8000`
-  /// (independent of Wi-Fi subnet and firewall rules).
-  static const String _apiOriginOverride = 'http://192.168.1.105:8000';
+  /// Backend origin supplied via `--dart-define=APP_BACKEND_URL=...`.
+  /// Empty string means "use platform-based defaults".
+  static const String _dartDefineOrigin =
+      String.fromEnvironment('APP_BACKEND_URL', defaultValue: '');
+
   static const int _port = 8000;
 
   static const String localhostOrigin = 'http://localhost:$_port';
 
   static const String emulatorOrigin = 'http://10.0.2.2:$_port';
-  static String get apiOrigin =>
-      _apiOriginOverride.isNotEmpty
-          ? _apiOriginOverride
-          : (kIsWeb ? localhostOrigin : _defaultOrigin);
+
+  /// Resolves the backend origin. Returns a validated, normalized URL.
+  ///
+  /// Throws [ArgumentError] if `_dartDefineOrigin` is non-empty but not a
+  /// valid `http://` or `https://` URL.
+  static String get apiOrigin {
+    if (_dartDefineOrigin.isNotEmpty) {
+      return _normalizeOrigin(_dartDefineOrigin);
+    }
+    if (kIsWeb) return localhostOrigin;
+    return _defaultOrigin;
+  }
 
   static String get _defaultOrigin {
     if (Platform.isAndroid) return emulatorOrigin;
     return localhostOrigin;
   }
 
-  static String get apiBaseUrl => '$apiOrigin/api';
+  /// Full API base URL including the `/api` path segment.
+  /// Ensures `/api` is appended exactly once regardless of trailing slash.
+  static String get apiBaseUrl => '${_stripTrailingSlash(apiOrigin)}/api';
+
+  /// Normalizes an origin URL: validates scheme, strips trailing slash.
+  static String _normalizeOrigin(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('APP_BACKEND_URL must not be empty.');
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasAuthority || uri.scheme.isEmpty) {
+      throw ArgumentError(
+        'APP_BACKEND_URL must be a valid http:// or https:// URL, '
+        'got: $trimmed',
+      );
+    }
+    if (uri.scheme != 'http' && uri.scheme != 'https') {
+      throw ArgumentError(
+        'APP_BACKEND_URL scheme must be http or https, '
+        'got: ${uri.scheme}',
+      );
+    }
+    // Strip trailing slash to avoid double-slash when appending /api.
+    return _stripTrailingSlash(uri.origin);
+  }
+
+  static String _stripTrailingSlash(String url) {
+    var result = url;
+    while (result.endsWith('/')) {
+      result = result.substring(0, result.length - 1);
+    }
+    return result;
+  }
 
   /// Absolute URL for a file on Laravel's `public` disk.
   ///

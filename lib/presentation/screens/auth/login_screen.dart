@@ -148,7 +148,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   return null;
                 },
               ),
-              const SizedBox(height: AppTheme.spaceXXL),
+              const SizedBox(height: AppTheme.spaceSM),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _submitting
+                      ? null
+                      : () => context.pushNamed(Routes.forgotPassword),
+                  child: const Text('Lupa kata sandi?'),
+                ),
+              ),
+              const SizedBox(height: AppTheme.spaceXL),
 
               // ── Login button ─────────────────────────────────
               SizedBox(

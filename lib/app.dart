@@ -12,7 +12,9 @@ import 'data/repositories/schedule_repository.dart';
 import 'data/repositories/seat_repository.dart';
 import 'data/repositories/ticket_repository.dart';
 import 'data/repositories/voucher_repository.dart';
+import 'presentation/screens/auth/forgot_password_screen.dart';
 import 'presentation/screens/auth/login_screen.dart';
+import 'presentation/screens/auth/reset_password_screen.dart';
 import 'presentation/screens/auth/register_screen.dart';
 import 'presentation/screens/auth/splash_screen.dart';
 import 'presentation/screens/booking/booking_detail_screen.dart';
@@ -20,14 +22,19 @@ import 'presentation/screens/booking/booking_form_screen.dart';
 import 'presentation/screens/booking/booking_history_screen.dart';
 import 'presentation/screens/home/home_screen.dart';
 import 'presentation/screens/home/home_shell.dart';
+import 'presentation/screens/notifications/notification_preferences_screen.dart';
+import 'presentation/screens/notifications/notification_screen.dart';
 import 'presentation/screens/payment/payment_screen.dart';
 import 'presentation/screens/profile/change_password_screen.dart';
 import 'presentation/screens/profile/edit_profile_screen.dart';
 import 'presentation/screens/profile/profile_screen.dart';
+import 'presentation/screens/settings/settings_screen.dart';
+import 'presentation/screens/faq/faq_screen.dart';
 import 'presentation/screens/schedule/schedule_detail_screen.dart';
 import 'presentation/screens/schedule/schedule_result_screen.dart';
 import 'presentation/screens/schedule/search_schedule_screen.dart';
 import 'presentation/screens/schedule/seat_map_screen.dart';
+import 'presentation/screens/customer_support/customer_support_screen.dart';
 import 'presentation/screens/ticket/my_tickets_screen.dart';
 import 'presentation/screens/ticket/qr_ticket_screen.dart';
 import 'presentation/screens/ticket/ticket_detail_screen.dart';
@@ -40,6 +47,10 @@ abstract class Routes {
   static const login = 'login';
 
   static const register = 'register';
+
+  static const forgotPassword = 'forgot-password';
+
+  static const resetPassword = 'reset-password';
 
   static const home = 'home';
 
@@ -70,6 +81,16 @@ abstract class Routes {
   static const changePassword = 'change-password';
 
   static const editProfile = 'edit-profile';
+
+  static const faq = 'faq';
+
+  static const customerSupport = 'customer-support';
+
+  static const notifications = 'notifications';
+
+  static const notificationPreferences = 'notification-preferences';
+
+  static const settings = 'settings';
 }
 
 /// Builds the application router with auth-aware redirects.
@@ -114,6 +135,20 @@ GoRouter buildRouter(AuthController auth) {
         path: '/register',
         name: Routes.register,
         builder: (_, _) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        name: Routes.forgotPassword,
+        builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        name: Routes.resetPassword,
+        builder: (_, state) {
+          final email = state.uri.queryParameters['email'] ?? '';
+          final token = state.uri.queryParameters['token'] ?? '';
+          return ResetPasswordScreen(email: email, token: token);
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -243,6 +278,31 @@ GoRouter buildRouter(AuthController auth) {
           final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
           return QrTicketScreen(bookingId: id);
         },
+      ),
+      GoRoute(
+        path: '/faq',
+        name: Routes.faq,
+        builder: (_, _) => const FaqScreen(),
+      ),
+      GoRoute(
+        path: '/customer-support',
+        name: Routes.customerSupport,
+        builder: (_, _) => const CustomerSupportScreen(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        name: Routes.notifications,
+        builder: (_, _) => const NotificationScreen(),
+      ),
+      GoRoute(
+        path: '/notification-preferences',
+        name: Routes.notificationPreferences,
+        builder: (_, _) => const NotificationPreferencesScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        name: Routes.settings,
+        builder: (_, _) => const SettingsScreen(),
       ),
       GoRoute(
         path: '/change-password',
