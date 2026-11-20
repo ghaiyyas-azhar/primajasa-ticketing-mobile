@@ -49,7 +49,7 @@ class SettingsScreen extends StatelessWidget {
               _MenuTile(
                 icon: Icons.help_outline,
                 title: 'FAQ / Bantuan',
-                onTap: () => context.pushNamed(Routes.customerSupport),
+                onTap: () => context.pushNamed(Routes.faq),
               ),
               _MenuTile(
                 icon: Icons.support_agent,

@@ -47,7 +47,10 @@ class _ScheduleDetailScreenState extends State<ScheduleDetailScreen> {
       appBar: AppBar(title: const Text('Detail Jadwal')),
       body: AsyncView<Schedule>(
         future: _future,
-        onRetry: () => setState(() => _future = _load()),
+        onRetry: () {
+          _future = _load();
+          setState(() {});
+        },
         builder: (context, schedule) {
           final seatsAvailable = schedule.availableSeats > 0;
           return ListView(

@@ -112,8 +112,10 @@ GoRouter buildRouter(AuthController auth) {
 
       if (booting) return null;
 
-      final isAuthPage =
-          location == '/login' || location == '/register';
+      final isAuthPage = location == '/login' ||
+          location == '/register' ||
+          location == '/forgot-password' ||
+          location == '/reset-password';
 
       if (location == '/splash') return loggedIn ? '/' : '/login';
       if (!loggedIn && !isAuthPage) return '/login';

@@ -40,6 +40,7 @@ void main() {
 
   runApp(
     PrimajasaApp(
+      apiClient: apiClient,
       authController: authController,
       repositories: repositories,
       paymentService: paymentService,
@@ -50,10 +51,13 @@ void main() {
 class PrimajasaApp extends StatelessWidget {
   const PrimajasaApp({
     super.key,
+    required this.apiClient,
     required this.authController,
     required this.repositories,
     required this.paymentService,
   });
+
+  final ApiClient apiClient;
 
   final AuthController authController;
 
@@ -65,6 +69,7 @@ class PrimajasaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<ApiClient>.value(value: apiClient),
         ChangeNotifierProvider.value(value: authController),
         Provider<AppRepositories>.value(value: repositories),
         ChangeNotifierProvider.value(value: paymentService),

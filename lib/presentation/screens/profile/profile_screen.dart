@@ -77,7 +77,7 @@ class ProfileScreen extends StatelessWidget {
                 _MenuTile(
                   icon: Icons.help_outline_rounded,
                   title: 'FAQ / Bantuan',
-                  onTap: () => context.pushNamed(Routes.customerSupport),
+                  onTap: () => context.pushNamed(Routes.faq),
                 ),
                 _MenuTile(
                   icon: Icons.notifications_outlined,
