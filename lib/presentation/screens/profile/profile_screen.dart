@@ -75,6 +75,11 @@ class ProfileScreen extends StatelessWidget {
                   onTap: () => context.pushNamed(Routes.tickets),
                 ),
                 _MenuTile(
+                  icon: Icons.stars_rounded,
+                  title: 'Poin Loyalitas',
+                  onTap: () => context.pushNamed(Routes.loyalty),
+                ),
+                _MenuTile(
                   icon: Icons.help_outline_rounded,
                   title: 'FAQ / Bantuan',
                   onTap: () => context.pushNamed(Routes.faq),

@@ -6,6 +6,7 @@ import 'data/models/schedule.dart';
 import 'data/models/seat.dart';
 import 'data/repositories/booking_repository.dart';
 import 'data/repositories/home_repository.dart';
+import 'data/repositories/loyalty_repository.dart';
 import 'data/repositories/payment_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/repositories/schedule_repository.dart';
@@ -20,6 +21,7 @@ import 'presentation/screens/auth/splash_screen.dart';
 import 'presentation/screens/booking/booking_detail_screen.dart';
 import 'presentation/screens/booking/booking_form_screen.dart';
 import 'presentation/screens/booking/booking_history_screen.dart';
+import 'presentation/screens/booking/rating_screen.dart';
 import 'presentation/screens/home/home_screen.dart';
 import 'presentation/screens/home/home_shell.dart';
 import 'presentation/screens/notifications/notification_preferences_screen.dart';
@@ -30,6 +32,7 @@ import 'presentation/screens/profile/edit_profile_screen.dart';
 import 'presentation/screens/profile/profile_screen.dart';
 import 'presentation/screens/settings/settings_screen.dart';
 import 'presentation/screens/faq/faq_screen.dart';
+import 'presentation/screens/loyalty/loyalty_screen.dart';
 import 'presentation/screens/schedule/schedule_detail_screen.dart';
 import 'presentation/screens/schedule/schedule_result_screen.dart';
 import 'presentation/screens/schedule/search_schedule_screen.dart';
@@ -79,6 +82,7 @@ abstract class Routes {
   static const payment = 'payment';
 
   static const bookingDetail = 'booking-detail';
+  static const rating = 'rating';
 
   static const ticketDetail = 'ticket-detail';
 
@@ -87,6 +91,8 @@ abstract class Routes {
   static const changePassword = 'change-password';
 
   static const editProfile = 'edit-profile';
+
+  static const loyalty = 'loyalty';
 
   static const faq = 'faq';
 
@@ -295,6 +301,19 @@ GoRouter buildRouter(AuthController auth) {
         },
       ),
       GoRoute(
+        path: '/booking/:id/rate',
+        name: Routes.rating,
+        builder: (_, state) {
+          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+          return RatingScreen(bookingId: id);
+        },
+      ),
+      GoRoute(
+        path: '/loyalty',
+        name: Routes.loyalty,
+        builder: (_, _) => const LoyaltyScreen(),
+      ),
+      GoRoute(
         path: '/ticket/:id',
         name: Routes.ticketDetail,
         builder: (_, state) {
@@ -491,6 +510,7 @@ class AppRepositories {
     required this.payments,
     required this.tickets,
     required this.profile,
+    required this.loyalty,
   });
 
   final HomeRepository home;
@@ -508,4 +528,6 @@ class AppRepositories {
   final TicketRepository tickets;
 
   final ProfileRepository profile;
+
+  final LoyaltyRepository loyalty;
 }

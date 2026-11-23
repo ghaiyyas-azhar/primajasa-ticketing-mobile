@@ -5,6 +5,7 @@ import 'package:primajasa_app/app.dart';
 import 'package:primajasa_app/core/api_client.dart';
 import 'package:primajasa_app/data/models/user.dart';
 import 'package:primajasa_app/data/repositories/auth_repository.dart';
+import 'package:primajasa_app/data/repositories/loyalty_repository.dart';
 import 'package:primajasa_app/data/repositories/booking_repository.dart';
 import 'package:primajasa_app/data/repositories/home_repository.dart';
 import 'package:primajasa_app/data/repositories/payment_repository.dart';
@@ -54,6 +55,7 @@ Future<AppRepositories> _repositories(ApiClient client) async {
     payments: PaymentRepository(client),
     tickets: TicketRepository(client),
     profile: ProfileRepository(client),
+    loyalty: LoyaltyRepository(client),
   );
 }
 

@@ -121,6 +121,20 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     label: const Text('Lihat Tiket'),
                   ),
                 ),
+              if (booking.bookingStatus == 'completed') ...[
+                const SizedBox(height: AppTheme.spaceMD),
+                SizedBox(
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.pushNamed(
+                      Routes.rating,
+                      pathParameters: {'id': '${booking.bookingId}'},
+                    ),
+                    icon: const Icon(Icons.star_rate_rounded),
+                    label: const Text('Beri Rating Perjalanan'),
+                  ),
+                ),
+              ],
             ],
           );
         },

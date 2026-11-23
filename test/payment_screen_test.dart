@@ -11,6 +11,7 @@ import 'package:primajasa_app/data/models/booking.dart';
 import 'package:primajasa_app/data/models/payment.dart';
 import 'package:primajasa_app/data/repositories/booking_repository.dart';
 import 'package:primajasa_app/data/repositories/home_repository.dart';
+import 'package:primajasa_app/data/repositories/loyalty_repository.dart';
 import 'package:primajasa_app/data/repositories/payment_repository.dart';
 import 'package:primajasa_app/data/repositories/profile_repository.dart';
 import 'package:primajasa_app/data/repositories/schedule_repository.dart';
@@ -76,6 +77,7 @@ AppRepositories _repos({
     payments: payments,
     tickets: TicketRepository(client),
     profile: ProfileRepository(client),
+    loyalty: LoyaltyRepository(client),
   );
 }
 

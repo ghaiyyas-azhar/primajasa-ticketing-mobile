@@ -21,6 +21,7 @@ import 'dart:convert' show Utf8Decoder;
 import 'dart:io' show HttpClient;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
@@ -135,9 +136,26 @@ void _requireDevEnvironment() {
 // =====================================================================
 // Widget helpers (bounded waits only)
 // =====================================================================
-/// True jika widget **ditemukan di widget tree** (termasuk offstage shell
-/// branches yang masih di-cache StatefulShellRoute).
-bool _visible(Finder finder) => finder.evaluate().isNotEmpty;
+/// True jika widget ditemukan di widget tree dan benar-benar ter-render
+/// di layar (bukan di dalam shell branch / route yang offstage).
+bool _visible(Finder finder) {
+  for (final e in finder.evaluate()) {
+    final ro = e.renderObject;
+    if (ro is RenderBox && ro.hasSize && ro.size.width > 0 && ro.size.height > 0) {
+      var offstage = false;
+      RenderObject? cur = ro.parent;
+      while (cur != null) {
+        if (cur is RenderOffstage && cur.offstage) {
+          offstage = true;
+          break;
+        }
+        cur = cur.parent;
+      }
+      if (!offstage) return true;
+    }
+  }
+  return false;
+}
 
 Future<bool> _waitFor(
   WidgetTester tester,
@@ -169,23 +187,36 @@ Future<bool> _waitForAny(
 }
 
 Future<bool> _tryTap(WidgetTester tester, Finder finder) async {
-  final elements = finder.evaluate();
-  if (elements.isEmpty) return false;
-  final target = finder.at(elements.length - 1);
+  final elements = finder.evaluate().toList();
+  int targetIndex = -1;
+  for (var i = 0; i < elements.length; i++) {
+    final ro = elements[i].renderObject;
+    if (ro is RenderBox && ro.hasSize && ro.size.width > 0 && ro.size.height > 0) {
+      var offstage = false;
+      RenderObject? cur = ro.parent;
+      while (cur != null) {
+        if (cur is RenderOffstage && cur.offstage) {
+          offstage = true;
+          break;
+        }
+        cur = cur.parent;
+      }
+      if (!offstage) targetIndex = i; // keep last non-offstage (topmost)
+    }
+  }
+  if (targetIndex < 0) return false;
+  final target = finder.at(targetIndex);
   try {
     await tester.ensureVisible(target);
     await tester.pump(const Duration(milliseconds: 150));
   } catch (_) {}
-  if (_visible(finder)) {
-    try {
-      await tester.tap(target, warnIfMissed: false);
-      await tester.pump();
-      return true;
-    } catch (_) {
-      return false;
-    }
+  try {
+    await tester.tap(target, warnIfMissed: false);
+    await tester.pump();
+    return true;
+  } catch (_) {
+    return false;
   }
-  return false;
 }
 
 Future<void> _fillField(
@@ -194,9 +225,25 @@ Future<void> _fillField(
   String value,
 ) async {
   expect(_visible(finder), isTrue, reason: 'Input field not found: $finder');
-  final elements = finder.evaluate();
-  final target = elements.isEmpty ? finder.first : finder.at(elements.length - 1);
-  await tester.enterText(target, value);
+  final elements = finder.evaluate().toList();
+  int targetIndex = -1;
+  for (var i = 0; i < elements.length; i++) {
+    final ro = elements[i].renderObject;
+    if (ro is RenderBox && ro.hasSize && ro.size.width > 0 && ro.size.height > 0) {
+      var offstage = false;
+      RenderObject? cur = ro.parent;
+      while (cur != null) {
+        if (cur is RenderOffstage && cur.offstage) {
+          offstage = true;
+          break;
+        }
+        cur = cur.parent;
+      }
+      if (!offstage) targetIndex = i; // keep last (topmost)
+    }
+  }
+  if (targetIndex < 0) return;
+  await tester.enterText(finder.at(targetIndex), value);
   await tester.pump();
 }
 
@@ -384,6 +431,7 @@ Future<bool> _ensureLoginScreen(WidgetTester tester) async {
     await _tryTap(tester, loginLink);
     await tester.pump(const Duration(milliseconds: 800));
   }
+  _diag('after loginLink: loginMarker=${_visible(loginMarker)}');
   try {
     final router = GoRouter.of(tester.element(find.byType(MaterialApp)));
     router.go('/login');
@@ -391,6 +439,7 @@ Future<bool> _ensureLoginScreen(WidgetTester tester) async {
   } catch (e) {
     _diag('Login route fallback failed: $e');
   }
+  _diag('after router.go: loginMarker=${_visible(loginMarker)}');
   return _visible(loginMarker);
 }
 
@@ -1817,6 +1866,177 @@ void main() {
           blocked ? 'Router redirected to login.' : null);
       await _screenshot(binding, tester, 'n56_protected');
     }, canRun: () => _flag('loggedOut'));
+
+    // ---------------------------------------------------------------
+    // O. New features (Fase 2-4)
+    // ---------------------------------------------------------------
+    await _scenario(57, 'O. LOYALTY SCREEN ACCESS', tester, () async {
+      await _recover(tester);
+      final tab = _navTab('Profil');
+      if (_visible(tab)) await tester.tap(tab.first);
+      await _waitFor(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Profil')));
+      await _tryTap(tester, find.text('Poin Loyalitas'));
+      final open = await _waitFor(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Poin Loyalitas')),
+          timeout: const Duration(seconds: 12));
+      final content = _visible(find.byIcon(Icons.stars_rounded));
+      _record(57, 'O. LOYALTY SCREEN ACCESS', (open && content) ? 'PASS' : 'FAIL',
+          'open=$open content=$content');
+      if (open) await _backTo(tester, find.descendant(of: find.byType(AppBar), matching: find.text('Profil')));
+    }, canRun: () => _flag('auth'));
+
+    await _scenario(58, 'O. CONTENT - CONTACT SCREEN', tester, () async {
+      await _recover(tester);
+      final tab = _navTab('Profil');
+      if (_visible(tab)) await tester.tap(tab.first);
+      await _waitFor(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Profil')));
+      await _tryTap(tester, find.text('Pengaturan'));
+      await _waitFor(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Pengaturan')));
+      await _tryTap(tester, find.text('Hubungi Dukungan'));
+      final open = await _waitFor(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Kontak Dukungan')),
+          timeout: const Duration(seconds: 12));
+      final hasPhone = _visible(find.textContaining('021-800-0000'));
+      _record(58, 'O. CONTENT - CONTACT SCREEN', (open && hasPhone) ? 'PASS' : 'FAIL',
+          'open=$open phone=$hasPhone');
+      if (open) await _backTo(tester, find.descendant(of: find.byType(AppBar), matching: find.text('Pengaturan')));
+    }, canRun: () => _flag('auth'));
+
+    await _scenario(59, 'O. CONTENT - ABOUT SCREEN', tester, () async {
+      if (!_visible(find.text('Tentang / Versi'))) {
+        await _recover(tester);
+        final tab = _navTab('Profil');
+        if (_visible(tab)) await tester.tap(tab.first);
+        await _waitFor(
+            tester,
+            find.descendant(
+                of: find.byType(AppBar), matching: find.text('Profil')));
+        await _tryTap(tester, find.text('Pengaturan'));
+        await _waitFor(
+            tester,
+            find.descendant(
+                of: find.byType(AppBar), matching: find.text('Pengaturan')));
+      }
+      await _tryTap(tester, find.text('Tentang / Versi'));
+      final open = await _waitFor(
+          tester,
+          find.textContaining('Primajasa Ticketing'),
+          timeout: const Duration(seconds: 8));
+      _record(59, 'O. CONTENT - ABOUT SCREEN', open ? 'PASS' : 'FAIL',
+          open ? null : 'About screen did not render.');
+      await _backTo(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Pengaturan')));
+    }, canRun: () => _flag('auth'));
+
+    await _scenario(60, 'O. CONTENT - PRIVACY & TERMS', tester, () async {
+      if (!_visible(find.text('Kebijakan Privasi'))) {
+        await _recover(tester);
+        final tab = _navTab('Profil');
+        if (_visible(tab)) await tester.tap(tab.first);
+        await _waitFor(
+            tester,
+            find.descendant(
+                of: find.byType(AppBar), matching: find.text('Profil')));
+        await _tryTap(tester, find.text('Pengaturan'));
+        await _waitFor(
+            tester,
+            find.descendant(
+                of: find.byType(AppBar), matching: find.text('Pengaturan')));
+      }
+      await _tryTap(tester, find.text('Kebijakan Privasi'));
+      final privacy = await _waitFor(
+          tester, find.textContaining('Pengumpulan Data'),
+          timeout: const Duration(seconds: 8));
+      await _backTo(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Pengaturan')));
+      await _tryTap(tester, find.text('Syarat & Ketentuan'));
+      final terms = await _waitFor(
+          tester, find.textContaining('Akun Pengguna'),
+          timeout: const Duration(seconds: 8));
+      await _backTo(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Pengaturan')));
+      _record(60, 'O. CONTENT - PRIVACY & TERMS', (privacy && terms) ? 'PASS' : 'FAIL',
+          'privacy=$privacy terms=$terms');
+    }, canRun: () => _flag('auth'));
+
+    await _scenario(61, 'O. BOTTOM NAV NOTIFIKASI TAB', tester, () async {
+      await _recover(tester);
+      final tab = _navTab('Notifikasi');
+      if (!_visible(tab)) {
+        _record(61, 'O. BOTTOM NAV NOTIFIKASI TAB', 'FAIL',
+            'Notifikasi tab not visible in bottom nav.');
+        return;
+      }
+      await tester.tap(tab.first);
+      await tester.pump(const Duration(milliseconds: 500));
+      final open = await _waitFor(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Notifikasi')),
+          timeout: const Duration(seconds: 12));
+      _record(61, 'O. BOTTOM NAV NOTIFIKASI TAB', open ? 'PASS' : 'FAIL',
+          open ? null : 'Notification screen did not open from nav tab.');
+    }, canRun: () => _flag('auth'));
+
+    await _scenario(62, 'O. PASSENGER COUNT STEPPER', tester, () async {
+      await _recover(tester);
+      final tab = _navTab('Beranda');
+      if (_visible(tab)) await tester.tap(tab.first);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _tryTap(tester, find.text('Cari Tiket Bus'));
+      final open = await _waitForAny(
+        tester,
+        [
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Cari Tiket')),
+          find.text('Pilih Lokasi Asal'),
+        ],
+        timeout: const Duration(seconds: 15),
+      );
+      if (!open) {
+        _record(62, 'O. PASSENGER COUNT STEPPER', 'FAIL',
+            'Search screen did not open.');
+        return;
+      }
+      // Stepper should show "1 Penumpang" by default.
+      final defaultText = _visible(find.textContaining('1 Penumpang'));
+      _record(62, 'O. PASSENGER COUNT STEPPER', defaultText ? 'PASS' : 'FAIL',
+          defaultText ? 'Passenger stepper renders with default 1.' : 'Stepper not found.');
+    }, canRun: () => _flag('auth'));
+
+    await _scenario(63, 'O. ONBOARDING SKIP', tester, () async {
+      // Verify onboarding screen renders when flag is not set.
+      // (Test sets onboarding_done=true at start, so this checks the
+      //  skip path is wired correctly via the route.)
+      final router = GoRouter.of(tester.element(find.byType(MaterialApp)));
+      router.go('/onboarding');
+      await tester.pump(const Duration(milliseconds: 800));
+      final open = await _waitFor(
+          tester, find.text('Lewati'), timeout: const Duration(seconds: 8));
+      final hasMulai = _visible(find.text('Mulai'));
+      _record(63, 'O. ONBOARDING SKIP', (open && hasMulai) ? 'PASS' : 'FAIL',
+          'onboarding=$open mulai=$hasMulai');
+      await _recover(tester);
+    }, canRun: () => _flag('auth'));
 
     _finish();
   });

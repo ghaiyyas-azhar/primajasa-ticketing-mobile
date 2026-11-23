@@ -8,6 +8,7 @@ import 'core/theme.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/booking_repository.dart';
 import 'data/repositories/home_repository.dart';
+import 'data/repositories/loyalty_repository.dart';
 import 'data/repositories/notification_repository.dart';
 import 'data/repositories/payment_repository.dart';
 import 'data/repositories/profile_repository.dart';
@@ -30,6 +31,7 @@ void main() {
   );
   final repositories = AppRepositories(
     home: HomeRepository(apiClient),
+    loyalty: LoyaltyRepository(apiClient),
     schedules: ScheduleRepository(apiClient),
     seats: SeatRepository(apiClient),
     vouchers: VoucherRepository(apiClient),
