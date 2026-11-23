@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/theme.dart';
-import '../../widgets/auth_layout.dart';
 import '../../../app.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -30,13 +29,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-
     setState(() {
       _submitting = true;
       _message = null;
       _error = null;
     });
-
     try {
       final client = context.read<ApiClient>();
       final res = await client.post('/auth/forgot-password', data: {
@@ -64,67 +61,73 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AuthLayout(
-      title: 'Lupa Kata Sandi',
-      subtitle: 'Masukkan email Anda untuk mereset kata sandi',
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error != null) ...[
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spaceMD),
-                decoration: BoxDecoration(
-                  color: AppTheme.error.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Lupa Kata Sandi')),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(AppTheme.spaceLG),
+            children: [
+              Text(
+                'Masukkan email Anda untuk mereset kata sandi',
+                style: AppText.subtitle,
+              ),
+              const SizedBox(height: AppTheme.spaceLG),
+              if (_error != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spaceMD),
+                  decoration: BoxDecoration(
+                    color: AppTheme.error.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+                  ),
+                  child: Text(_error!, style: const TextStyle(color: AppTheme.error)),
                 ),
-                child: Text(_error!, style: const TextStyle(color: AppTheme.error)),
-              ),
-              const SizedBox(height: AppTheme.spaceMD),
-            ],
-            if (_message != null) ...[
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spaceMD),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+                const SizedBox(height: AppTheme.spaceMD),
+              ],
+              if (_message != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spaceMD),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+                  ),
+                  child: Text(_message!, style: const TextStyle(color: Colors.green)),
                 ),
-                child: Text(_message!, style: const TextStyle(color: Colors.green)),
+                const SizedBox(height: AppTheme.spaceMD),
+              ],
+              TextFormField(
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  hintText: 'contoh@email.com',
+                  prefixIcon: Icon(Icons.mail_outline_rounded),
+                ),
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isEmpty) return 'Email wajib diisi.';
+                  if (!email.contains('@')) return 'Email tidak valid.';
+                  return null;
+                },
               ),
-              const SizedBox(height: AppTheme.spaceMD),
+              const SizedBox(height: AppTheme.spaceXL),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: _submitting ? null : _submit,
+                  child: _submitting
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Kirim Link Reset'),
+                ),
+              ),
+              const SizedBox(height: AppTheme.spaceLG),
+              TextButton(
+                onPressed: () => context.goNamed(Routes.login),
+                child: const Text('Kembali ke Masuk'),
+              ),
             ],
-            TextFormField(
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                hintText: 'contoh@email.com',
-                prefixIcon: Icon(Icons.mail_outline_rounded),
-              ),
-              validator: (value) {
-                final email = value?.trim() ?? '';
-                if (email.isEmpty) return 'Email wajib diisi.';
-                if (!email.contains('@')) return 'Email tidak valid.';
-                return null;
-              },
-            ),
-            const SizedBox(height: AppTheme.spaceXL),
-            SizedBox(
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Kirim Link Reset'),
-              ),
-            ),
-            const SizedBox(height: AppTheme.spaceLG),
-            TextButton(
-              onPressed: () => context.goNamed(Routes.login),
-              child: const Text('Kembali ke Masuk'),
-            ),
-          ],
+          ),
         ),
       ),
     );

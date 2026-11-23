@@ -8,6 +8,7 @@ import 'core/theme.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/booking_repository.dart';
 import 'data/repositories/home_repository.dart';
+import 'data/repositories/notification_repository.dart';
 import 'data/repositories/payment_repository.dart';
 import 'data/repositories/profile_repository.dart';
 import 'data/repositories/schedule_repository.dart';
@@ -25,6 +26,7 @@ void main() {
   final authController = AuthController(
     apiClient,
     AuthRepository(apiClient),
+    notifications: NotificationRepository(apiClient),
   );
   final repositories = AppRepositories(
     home: HomeRepository(apiClient),

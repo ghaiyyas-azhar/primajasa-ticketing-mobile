@@ -35,6 +35,10 @@ import 'presentation/screens/schedule/schedule_result_screen.dart';
 import 'presentation/screens/schedule/search_schedule_screen.dart';
 import 'presentation/screens/schedule/seat_map_screen.dart';
 import 'presentation/screens/customer_support/customer_support_screen.dart';
+import 'presentation/screens/content/about_screen.dart';
+import 'presentation/screens/content/contact_screen.dart';
+import 'presentation/screens/content/legal_screen.dart';
+import 'presentation/screens/onboarding/onboarding_screen.dart';
 import 'presentation/screens/ticket/my_tickets_screen.dart';
 import 'presentation/screens/ticket/qr_ticket_screen.dart';
 import 'presentation/screens/ticket/ticket_detail_screen.dart';
@@ -43,6 +47,8 @@ import 'services/auth_controller.dart';
 /// Route names used with `context.pushNamed` / `context.goNamed`.
 abstract class Routes {
   static const splash = 'splash';
+
+  static const onboarding = 'onboarding';
 
   static const login = 'login';
 
@@ -86,6 +92,14 @@ abstract class Routes {
 
   static const customerSupport = 'customer-support';
 
+  static const contact = 'contact';
+
+  static const about = 'about';
+
+  static const privacy = 'privacy';
+
+  static const terms = 'terms';
+
   static const notifications = 'notifications';
 
   static const notificationPreferences = 'notification-preferences';
@@ -114,6 +128,7 @@ GoRouter buildRouter(AuthController auth) {
 
       final isAuthPage = location == '/login' ||
           location == '/register' ||
+          location == '/onboarding' ||
           location == '/forgot-password' ||
           location == '/reset-password';
 
@@ -127,6 +142,11 @@ GoRouter buildRouter(AuthController auth) {
         path: '/splash',
         name: Routes.splash,
         builder: (_, _) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        name: Routes.onboarding,
+        builder: (_, _) => const OnboardingScreen(),
       ),
       GoRoute(
         path: '/login',
@@ -183,15 +203,24 @@ GoRouter buildRouter(AuthController auth) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                name: Routes.profile,
-                builder: (_, _) => const ProfileScreen(),
-              ),
-            ],
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/notifications',
+            name: Routes.notifications,
+            builder: (_, _) => const NotificationScreen(),
           ),
+        ],
+      ),
+      StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: '/profile',
+            name: Routes.profile,
+            builder: (_, _) => const ProfileScreen(),
+          ),
+        ],
+      ),
         ],
       ),
       GoRoute(
@@ -287,14 +316,31 @@ GoRouter buildRouter(AuthController auth) {
         builder: (_, _) => const FaqScreen(),
       ),
       GoRoute(
+        path: '/contact',
+        name: Routes.contact,
+        builder: (_, _) => const ContactScreen(),
+      ),
+      GoRoute(
+        path: '/about',
+        name: Routes.about,
+        builder: (_, _) => const AboutScreen(),
+      ),
+      GoRoute(
+        path: '/privacy',
+        name: Routes.privacy,
+        builder: (_, _) =>
+            const LegalScreen(title: 'Kebijakan Privasi', sections: privacySections),
+      ),
+      GoRoute(
+        path: '/terms',
+        name: Routes.terms,
+        builder: (_, _) =>
+            const LegalScreen(title: 'Syarat & Ketentuan', sections: termsSections),
+      ),
+      GoRoute(
         path: '/customer-support',
         name: Routes.customerSupport,
         builder: (_, _) => const CustomerSupportScreen(),
-      ),
-      GoRoute(
-        path: '/notifications',
-        name: Routes.notifications,
-        builder: (_, _) => const NotificationScreen(),
       ),
       GoRoute(
         path: '/notification-preferences',
@@ -328,6 +374,7 @@ class ScheduleSearchQuery {
     this.destinationId,
     this.destinationName,
     this.departureDate,
+    this.passengerCount = 1,
   });
 
   final int? originId;
@@ -339,6 +386,8 @@ class ScheduleSearchQuery {
   final String? destinationName;
 
   final DateTime? departureDate;
+
+  final int passengerCount;
 
   String? get departureDateYmd => departureDate == null
       ? null
@@ -352,6 +401,7 @@ class ScheduleSearchQuery {
     int? destinationId,
     String? destinationName,
     DateTime? departureDate,
+    int? passengerCount,
   }) {
     return ScheduleSearchQuery(
       originId: originId ?? this.originId,
@@ -359,6 +409,7 @@ class ScheduleSearchQuery {
       destinationId: destinationId ?? this.destinationId,
       destinationName: destinationName ?? this.destinationName,
       departureDate: departureDate ?? this.departureDate,
+      passengerCount: passengerCount ?? this.passengerCount,
     );
   }
 }

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/app_storage.dart';
 import '../../../core/theme.dart';
 import '../../../services/auth_controller.dart';
+import '../onboarding/onboarding_screen.dart';
 
 /// Startup screen: restores the persisted session (token + `/me` check)
 /// then lets the router redirect to `/` or `/login`.
@@ -32,8 +35,16 @@ class _SplashScreenState extends State<SplashScreen>
     );
     _controller.forward();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthController>().init();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final onboardingDone = await OnboardingScreen.isDone();
+      final token = await AppStorage.readToken();
+      if (!mounted) return;
+      // First launch without a session → show onboarding before login.
+      if (!onboardingDone && (token == null || token.isEmpty)) {
+        context.go('/onboarding');
+      }
+      if (!mounted) return;
+      await context.read<AuthController>().init();
     });
   }
 

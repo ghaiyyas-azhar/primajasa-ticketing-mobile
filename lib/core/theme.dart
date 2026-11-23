@@ -66,6 +66,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'PlusJakartaSans',
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       appBarTheme: const AppBarTheme(
@@ -74,7 +75,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: TextStyle(fontFamily: 'PlusJakartaSans', 
           color: textPrimary,
           fontSize: 20,
           fontWeight: FontWeight.w700,
@@ -90,7 +91,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMD),
           ),
-          textStyle: const TextStyle(
+          textStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -105,7 +106,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(radiusMD),
           ),
-          textStyle: const TextStyle(
+          textStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -114,7 +115,7 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: primary,
-          textStyle: const TextStyle(
+          textStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
@@ -147,22 +148,22 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusMD),
           borderSide: const BorderSide(color: error, width: 1.6),
         ),
-        labelStyle: const TextStyle(
+        labelStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
           color: textSecondary,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
-        floatingLabelStyle: const TextStyle(
+        floatingLabelStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
           color: primary,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
-        hintStyle: const TextStyle(
+        hintStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
           color: textSecondary,
           fontSize: 14,
         ),
         prefixIconColor: textSecondary,
-        errorStyle: const TextStyle(
+        errorStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
           color: error,
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -173,7 +174,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMD),
         ),
-        contentTextStyle: const TextStyle(
+        contentTextStyle: const TextStyle(fontFamily: 'PlusJakartaSans', 
           color: Colors.white,
           fontSize: 14,
           fontWeight: FontWeight.w500,
@@ -202,69 +203,69 @@ class AppTheme {
 
 /// Shared text styles for consistent typography across screens.
 abstract class AppText {
-  static const TextStyle display = TextStyle(
+  static const TextStyle display = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 28,
     fontWeight: FontWeight.w800,
     color: AppTheme.textPrimary,
     letterSpacing: 1.5,
   );
 
-  static const TextStyle headline = TextStyle(
+  static const TextStyle headline = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 24,
     fontWeight: FontWeight.w800,
     color: AppTheme.textPrimary,
   );
 
-  static const TextStyle titleLarge = TextStyle(
+  static const TextStyle titleLarge = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 20,
     fontWeight: FontWeight.w700,
     color: AppTheme.textPrimary,
   );
 
-  static const TextStyle title = TextStyle(
+  static const TextStyle title = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 17,
     fontWeight: FontWeight.w700,
     color: AppTheme.textPrimary,
   );
 
-  static const TextStyle subtitle = TextStyle(
+  static const TextStyle subtitle = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 14,
     fontWeight: FontWeight.w500,
     color: AppTheme.textSecondary,
   );
 
-  static const TextStyle body = TextStyle(
+  static const TextStyle body = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 14,
     fontWeight: FontWeight.w400,
     color: AppTheme.textPrimary,
   );
 
-  static const TextStyle bodyMedium = TextStyle(
+  static const TextStyle bodyMedium = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 14,
     fontWeight: FontWeight.w500,
     color: AppTheme.textPrimary,
   );
 
-  static const TextStyle bodySmall = TextStyle(
+  static const TextStyle bodySmall = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 13,
     fontWeight: FontWeight.w400,
     color: AppTheme.textSecondary,
   );
 
-  static const TextStyle caption = TextStyle(
+  static const TextStyle caption = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 12,
     fontWeight: FontWeight.w400,
     color: AppTheme.textSecondary,
   );
 
-  static const TextStyle label = TextStyle(
+  static const TextStyle label = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 12,
     fontWeight: FontWeight.w600,
     color: AppTheme.textSecondary,
     letterSpacing: 0.3,
   );
 
-  static const TextStyle buttonText = TextStyle(
+  static const TextStyle buttonText = TextStyle(fontFamily: 'PlusJakartaSans', 
     fontSize: 16,
     fontWeight: FontWeight.w700,
   );

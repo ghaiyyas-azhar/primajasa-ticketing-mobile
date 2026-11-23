@@ -41,4 +41,18 @@ class NotificationRepository {
   Future<void> updatePreferences(Map<String, dynamic> preferences) async {
     await _client.put('/customer/notification-preferences', data: preferences);
   }
+
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+  }) async {
+    await _client.post('/customer/device-token', data: {
+      'token': token,
+      'platform': platform,
+    });
+  }
+
+  Future<void> unregisterDeviceToken(String token) async {
+    await _client.delete('/customer/device-token', data: {'token': token});
+  }
 }

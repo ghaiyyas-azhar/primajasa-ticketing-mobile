@@ -26,6 +26,7 @@ import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:primajasa_app/core/app_storage.dart';
 import 'package:primajasa_app/core/config.dart';
 import 'package:primajasa_app/core/theme.dart';
 import 'package:primajasa_app/main.dart' as app;
@@ -134,6 +135,8 @@ void _requireDevEnvironment() {
 // =====================================================================
 // Widget helpers (bounded waits only)
 // =====================================================================
+/// True jika widget **ditemukan di widget tree** (termasuk offstage shell
+/// branches yang masih di-cache StatefulShellRoute).
 bool _visible(Finder finder) => finder.evaluate().isNotEmpty;
 
 Future<bool> _waitFor(
@@ -165,33 +168,24 @@ Future<bool> _waitForAny(
   return finders.any((f) => f.evaluate().isNotEmpty);
 }
 
-Future<bool> _waitForGone(
-  WidgetTester tester,
-  Finder finder, {
-  Duration timeout = _defaultTimeout,
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 250));
-    if (finder.evaluate().isEmpty) return true;
-  }
-  return finder.evaluate().isEmpty;
-}
-
 Future<bool> _tryTap(WidgetTester tester, Finder finder) async {
-  if (!_visible(finder)) return false;
+  final elements = finder.evaluate();
+  if (elements.isEmpty) return false;
+  final target = finder.at(elements.length - 1);
   try {
-    await tester.ensureVisible(finder.first);
+    await tester.ensureVisible(target);
     await tester.pump(const Duration(milliseconds: 150));
   } catch (_) {}
-  if (!_visible(finder)) return false;
-  try {
-    await tester.tap(finder.first, warnIfMissed: false);
-    await tester.pump();
-    return true;
-  } catch (_) {
-    return false;
+  if (_visible(finder)) {
+    try {
+      await tester.tap(target, warnIfMissed: false);
+      await tester.pump();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
+  return false;
 }
 
 Future<void> _fillField(
@@ -200,7 +194,9 @@ Future<void> _fillField(
   String value,
 ) async {
   expect(_visible(finder), isTrue, reason: 'Input field not found: $finder');
-  await tester.enterText(finder.first, value);
+  final elements = finder.evaluate();
+  final target = elements.isEmpty ? finder.first : finder.at(elements.length - 1);
+  await tester.enterText(target, value);
   await tester.pump();
 }
 
@@ -257,16 +253,16 @@ Future<void> _recover(WidgetTester tester) async {
       return;
     }
     final back = find.byType(BackButton);
-    if (!_visible(back)) {
-      try {
-        final router = GoRouter.of(tester.element(find.byType(MaterialApp)));
-        router.go(_flag('auth') ? '/' : '/login');
-        await tester.pump(const Duration(milliseconds: 500));
-      } catch (e) {
-        _diag('Router recovery unavailable: $e');
+      if (!_visible(back)) {
+        try {
+          final router = GoRouter.of(tester.element(find.byType(MaterialApp)));
+          router.go(_flag('auth') ? '/' : '/login');
+          await tester.pump(const Duration(milliseconds: 800));
+        } catch (e) {
+          _diag('Router recovery unavailable: $e');
+        }
+        return;
       }
-      return;
-    }
     try {
       await tester.tap(back.first, warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 400));
@@ -381,10 +377,17 @@ Future<bool> _ensureLoginScreen(WidgetTester tester) async {
   }
   await _recover(tester);
   if (_visible(loginMarker)) return true;
+  // Auth screens (register/splash) may expose a direct login link that
+  // requires tapping rather than router.go.
+  final loginLink = find.text('Masuk ke Akun');
+  if (_visible(loginLink)) {
+    await _tryTap(tester, loginLink);
+    await tester.pump(const Duration(milliseconds: 800));
+  }
   try {
     final router = GoRouter.of(tester.element(find.byType(MaterialApp)));
     router.go('/login');
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 800));
   } catch (e) {
     _diag('Login route fallback failed: $e');
   }
@@ -483,7 +486,10 @@ void main() {
   testWidgets('Primajasa customer full journey (single file, isolated scenarios)',
       (WidgetTester tester) async {
     _requireDevEnvironment();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'onboarding_done': true,
+    });
+    await AppStorage.clear();
     // ignore: avoid_print
     print('\n=== PRIMAJASA CUSTOMER JOURNEY - HARDENED ===\n');
 
@@ -676,10 +682,9 @@ void main() {
     }, canRun: () => _flag('accountUsable'));
 
     await _scenario(6, 'C. SESSION PERSISTENCE', tester, () async {
-      final prefs = await SharedPreferences.getInstance();
-      final stored = (prefs.getString('auth_token') ?? '').isNotEmpty;
+      final stored = (await AppStorage.readToken())?.isNotEmpty ?? false;
       _record(6, 'C. SESSION PERSISTENCE', stored ? 'PASS' : 'FAIL',
-          stored ? 'Token persisted via shared_preferences.' : null);
+          stored ? 'Token persisted via flutter_secure_storage.' : null);
     }, canRun: () => _flag('auth'));
 
     await _scenario(7, 'C. HOME CONTENT', tester, () async {
@@ -980,14 +985,20 @@ void main() {
           find.textContaining('Kontak dukungan'),
           find.text('Fitur ini sedang dalam pengembangan.'),
         ],
-        timeout: const Duration(seconds: 5),
+        timeout: const Duration(seconds: 8),
       );
-      await _waitForGone(tester, find.byType(SnackBar),
-          timeout: const Duration(seconds: 8));
+      await _backTo(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Pengaturan')));
       await _tryTap(tester, find.text('Tentang / Versi'));
       final about = await _waitFor(
           tester, find.textContaining('Primajasa Ticketing'),
-          timeout: const Duration(seconds: 5));
+          timeout: const Duration(seconds: 8));
+      await _backTo(
+          tester,
+          find.descendant(
+              of: find.byType(AppBar), matching: find.text('Pengaturan')));
       _record(18, 'E. SETTINGS SUPPORT/ABOUT PLACEHOLDERS',
           (support && about) ? 'PASS' : 'FAIL',
           'supportPlaceholder=$support aboutDialog=$about');

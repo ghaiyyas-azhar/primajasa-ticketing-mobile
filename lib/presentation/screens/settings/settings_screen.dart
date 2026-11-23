@@ -66,6 +66,16 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Tentang / Versi',
                 onTap: () => _showAbout(context),
               ),
+              _MenuTile(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Kebijakan Privasi',
+                onTap: () => context.pushNamed(Routes.privacy),
+              ),
+              _MenuTile(
+                icon: Icons.description_outlined,
+                title: 'Syarat & Ketentuan',
+                onTap: () => context.pushNamed(Routes.terms),
+              ),
             ],
           ),
           const SizedBox(height: AppTheme.spaceMD),
@@ -82,21 +92,11 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showSupportInfo(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kontak dukungan: CS Primajasa (021-800-0000)'),
-        duration: Duration(seconds: 3),
-      ),
-    );
+    context.pushNamed(Routes.contact);
   }
 
   void _showAbout(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Primajasa Ticketing v1.0.0'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    context.pushNamed(Routes.about);
   }
 
   Future<void> _logout(BuildContext context) async {

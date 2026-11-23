@@ -61,6 +61,24 @@ class AuthRepository {
     await _client.post('/auth/logout-all');
   }
 
+  Future<void> forgotPassword(String email) async {
+    await _client.post('/auth/forgot-password', data: {'email': email});
+  }
+
+  Future<void> resetPassword({
+    required String email,
+    required String token,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    await _client.post('/auth/reset-password', data: {
+      'email': email,
+      'token': token,
+      'password': password,
+      'password_confirmation': passwordConfirmation,
+    });
+  }
+
   AuthResult _parseAuthResult(dynamic data) {
     final map = data as Map<String, dynamic>;
     return AuthResult(

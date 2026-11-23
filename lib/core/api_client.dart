@@ -101,8 +101,8 @@ class ApiClient {
   Future<dynamic> put(String path, {Map<String, dynamic>? data}) =>
       _request(() => _dio.put(path, data: data));
 
-  Future<dynamic> delete(String path) =>
-      _request(() => _dio.delete(path));
+  Future<dynamic> delete(String path, {Map<String, dynamic>? data}) =>
+      _request(() => _dio.delete(path, data: data));
 
   /// Multipart request for endpoints that accept file uploads. Laravel
   /// form-method spoofing is used ("POST" + `_method=PUT`) because PHP does

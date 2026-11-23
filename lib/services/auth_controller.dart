@@ -4,6 +4,8 @@ import '../core/api_client.dart';
 import '../core/app_storage.dart';
 import '../data/models/user.dart';
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/notification_repository.dart';
+import '../services/fcm_service.dart';
 
 enum AuthStatus { unknown, authenticating, authenticated, unauthenticated }
 
@@ -11,13 +13,13 @@ enum AuthStatus { unknown, authenticating, authenticated, unauthenticated }
 /// register/login/logout. Wires the API client's global 401 handler so any
 /// stale token logs the user out app-wide.
 class AuthController extends ChangeNotifier {
-  AuthController(this._client, this._repository) {
+  AuthController(this._client, this._repository, {this.notifications}) {
     _client.onUnauthorized = _handleUnauthorized;
   }
 
   final ApiClient _client;
-
   final AuthRepository _repository;
+  final NotificationRepository? notifications;
 
   AuthStatus _status = AuthStatus.unknown;
 
@@ -105,10 +107,16 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    final token = await FcmService.getToken();
     try {
       await _repository.logout();
     } on ApiException {
       // Best effort — the local session is cleared regardless.
+    }
+    if (token != null && token.isNotEmpty) {
+      try {
+        await notifications?.unregisterDeviceToken(token);
+      } catch (_) {}
     }
     await _clearSession();
   }
@@ -133,6 +141,24 @@ class AuthController extends ChangeNotifier {
       userJson: result.user.toJson(),
     );
     _setStatus(AuthStatus.authenticated);
+    // Best-effort: register FCM device token so the backend can push
+    // booking/payment notifications. Never blocks the auth flow.
+    _registerDeviceToken();
+  }
+
+  Future<void> _registerDeviceToken() async {
+    final repo = notifications;
+    if (repo == null) return;
+    final token = await FcmService.init();
+    if (token == null || token.isEmpty) return;
+    final platform = defaultTargetPlatform == TargetPlatform.iOS
+        ? 'ios'
+        : 'android';
+    try {
+      await repo.registerDeviceToken(token: token, platform: platform);
+    } catch (_) {
+      // ignore — token registration is best-effort
+    }
   }
 
   Future<void> _handleUnauthorized() async {

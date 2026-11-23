@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/theme.dart';
-import '../../widgets/auth_layout.dart';
 import '../../../app.dart';
 
 /// Screen to handle password reset with token from email.
@@ -40,12 +39,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-
     setState(() {
       _submitting = true;
       _error = null;
     });
-
     try {
       final client = context.read<ApiClient>();
       await client.post('/auth/reset-password', data: {
@@ -55,7 +52,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         'password_confirmation': _confirmPasswordController.text,
       });
       if (!mounted) return;
-      
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kata sandi berhasil direset.')),
       );
@@ -76,66 +72,72 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AuthLayout(
-      title: 'Reset Kata Sandi',
-      subtitle: 'Masukkan kata sandi baru Anda',
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error != null) ...[
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spaceMD),
-                decoration: BoxDecoration(
-                  color: AppTheme.error.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMD),
-                ),
-                child: Text(_error!, style: const TextStyle(color: AppTheme.error)),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Reset Kata Sandi')),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(AppTheme.spaceLG),
+            children: [
+              Text(
+                'Masukkan kata sandi baru Anda',
+                style: AppText.subtitle,
               ),
               const SizedBox(height: AppTheme.spaceMD),
-            ],
-            TextFormField(
-              controller: _passwordController,
-              obscureText: _obscurePassword,
-              decoration: InputDecoration(
-                labelText: 'Kata Sandi Baru',
-                prefixIcon: const Icon(Icons.lock_outline_rounded),
-                suffixIcon: IconButton(
-                  icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              if (_error != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spaceMD),
+                  decoration: BoxDecoration(
+                    color: AppTheme.error.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMD),
+                  ),
+                  child: Text(_error!, style: const TextStyle(color: AppTheme.error)),
+                ),
+                const SizedBox(height: AppTheme.spaceMD),
+              ],
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                decoration: InputDecoration(
+                  labelText: 'Kata Sandi Baru',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
+                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                ),
+                validator: (v) {
+                  if (v == null || v.isEmpty) return 'Wajib diisi.';
+                  if (v.length < 8) return 'Minimal 8 karakter.';
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppTheme.spaceMD),
+              TextFormField(
+                controller: _confirmPasswordController,
+                obscureText: _obscurePassword,
+                decoration: const InputDecoration(
+                  labelText: 'Konfirmasi Kata Sandi',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                ),
+                validator: (v) {
+                  if (v != _passwordController.text) return 'Password tidak cocok.';
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppTheme.spaceXL),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: _submitting ? null : _submit,
+                  child: _submitting
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Simpan'),
                 ),
               ),
-              validator: (v) {
-                if (v == null || v.isEmpty) return 'Wajib diisi.';
-                if (v.length < 8) return 'Minimal 8 karakter.';
-                return null;
-              },
-            ),
-            const SizedBox(height: AppTheme.spaceMD),
-            TextFormField(
-              controller: _confirmPasswordController,
-              obscureText: _obscurePassword,
-              decoration: const InputDecoration(
-                labelText: 'Konfirmasi Kata Sandi',
-                prefixIcon: Icon(Icons.lock_outline_rounded),
-              ),
-              validator: (v) {
-                if (v != _passwordController.text) return 'Password tidak cocok.';
-                return null;
-              },
-            ),
-            const SizedBox(height: AppTheme.spaceXL),
-            SizedBox(
-              height: 52,
-              child: ElevatedButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Simpan'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

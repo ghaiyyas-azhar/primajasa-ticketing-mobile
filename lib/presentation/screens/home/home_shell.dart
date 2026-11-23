@@ -73,6 +73,18 @@ class HomeShell extends StatelessWidget {
               ),
               NavigationDestination(
                 icon: Icon(
+                  Icons.notifications_outlined,
+                  size: 24,
+                ),
+                selectedIcon: Icon(
+                  Icons.notifications_rounded,
+                  size: 24,
+                  color: AppTheme.primary,
+                ),
+                label: 'Notifikasi',
+              ),
+              NavigationDestination(
+                icon: Icon(
                   Icons.person_outline_rounded,
                   size: 24,
                 ),

@@ -1,12 +1,15 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Simple persisted session storage backed by SharedPreferences.
+/// Session storage.
 ///
-/// Stores the Sanctum bearer token plus a cached copy of the authenticated
-/// user so the Splash screen can restore the session without a network call
-/// (the token is still validated against `GET /api/auth/me`).
+/// The Sanctum bearer token lives in [FlutterSecureStorage] (Android
+/// Keystore / iOS Keychain) per the security requirement (AUTH-02); the
+/// non-sensitive user cache stays in SharedPreferences so the Splash
+/// screen can render instantly before the token is validated against
+/// `GET /api/auth/me`.
 class AppStorage {
   AppStorage._();
 
@@ -16,9 +19,22 @@ class AppStorage {
 
   static const _kUserId = 'auth_user_id';
 
+  static const FlutterSecureStorage _secure = FlutterSecureStorage();
+
   static Future<String?> readToken() async {
+    final stored = await _secure.read(key: _kToken);
+    if (stored != null && stored.isNotEmpty) return stored;
+
+    // One-time migration from the legacy plaintext SharedPreferences
+    // token. Removes the plaintext copy after the secure write.
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_kToken);
+    final legacy = prefs.getString(_kToken);
+    if (legacy != null && legacy.isNotEmpty) {
+      await _secure.write(key: _kToken, value: legacy);
+      await prefs.remove(_kToken);
+      return legacy;
+    }
+    return null;
   }
 
   static Future<int?> readUserId() async {
@@ -42,8 +58,8 @@ class AppStorage {
     required int userId,
     Map<String, dynamic>? userJson,
   }) async {
+    await _secure.write(key: _kToken, value: token);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kToken, token);
     await prefs.setInt(_kUserId, userId);
     if (userJson != null) {
       await prefs.setString(_kUser, jsonEncode(userJson));
@@ -56,6 +72,7 @@ class AppStorage {
   }
 
   static Future<void> clear() async {
+    await _secure.delete(key: _kToken);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kToken);
     await prefs.remove(_kUserId);

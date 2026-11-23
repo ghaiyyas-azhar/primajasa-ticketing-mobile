@@ -161,6 +161,14 @@ class _SearchScheduleScreenState extends State<SearchScheduleScreen> {
                       onTap: _pickDestination,
                     ),
                     const Divider(height: AppTheme.spaceXXXL),
+                    const SizedBox(height: AppTheme.spaceSM),
+                    _PenumpangStepper(
+                      value: _query.passengerCount,
+                      onChanged: (count) => setState(() {
+                        _query = _query.copyWith(passengerCount: count);
+                      }),
+                    ),
+                    const Divider(height: AppTheme.spaceXXXL),
                     InkWell(
                       onTap: _pickDate,
                       borderRadius: BorderRadius.circular(AppTheme.radiusMD),
@@ -218,6 +226,64 @@ class _SearchScheduleScreenState extends State<SearchScheduleScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PenumpangStepper extends StatelessWidget {
+  const _PenumpangStepper({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              const Icon(
+                Icons.people_alt_outlined,
+                color: AppTheme.primary,
+                size: 22,
+              ),
+              const SizedBox(width: AppTheme.spaceMD),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Jumlah Penumpang',
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: AppTheme.spaceXXS),
+                  Text(
+                    '$value Penumpang',
+                    style: AppText.body,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          icon: const Icon(
+            Icons.remove_circle_outline_rounded,
+            color: AppTheme.primary,
+          ),
+          onPressed: value > 1 ? () => onChanged(value - 1) : null,
+        ),
+        IconButton(
+          icon: const Icon(
+            Icons.add_circle_outline_rounded,
+            color: AppTheme.primary,
+          ),
+          onPressed: value < 10 ? () => onChanged(value + 1) : null,
+        ),
+      ],
     );
   }
 }
