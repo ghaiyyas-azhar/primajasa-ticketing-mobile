@@ -304,8 +304,14 @@ GoRouter buildRouter(AuthController auth) {
         path: '/booking/:id/rate',
         name: Routes.rating,
         builder: (_, state) {
-          final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
-          return RatingScreen(bookingId: id);
+          final booking = state.extra;
+          final bookingCode = booking is Booking ? booking.bookingCode : null;
+          if (bookingCode == null || bookingCode.isEmpty) {
+            return const Scaffold(
+              body: Center(child: Text('Data booking tidak tersedia.')),
+            );
+          }
+          return RatingScreen(bookingCode: bookingCode);
         },
       ),
       GoRoute(

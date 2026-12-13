@@ -13,11 +13,11 @@ class LoyaltyRepository {
   }
 
   Future<void> rate({
-    required int bookingId,
+    required String bookingCode,
     required int rating,
     String? comment,
   }) async {
-    await _client.post('/customer/bookings/$bookingId/rate', data: {
+    await _client.post('/customer/bookings/$bookingCode/rate', data: {
       'rating': rating,
       if (comment != null && comment.isNotEmpty) 'comment': comment,
     });

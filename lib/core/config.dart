@@ -107,9 +107,12 @@ class AppConfig {
 
   /// Whether the backend is configured for Midtrans production.
   ///
-  /// Mirrors `MIDTRANS_IS_PRODUCTION` from `config/midtrans.php`. This flag
-  /// is used to pick the Snap host for the in-app payment webview.
-  static const bool midtransIsProduction = false;
+  /// Can be overridden via `--dart-define=APP_MIDTRANS_PRODUCTION=true`.
+  /// Defaults to sandbox (false) for local development.
+  static const bool midtransIsProduction = bool.fromEnvironment(
+    'APP_MIDTRANS_PRODUCTION',
+    defaultValue: false,
+  );
 
   static String get midtransSnapHost => midtransIsProduction
       ? midtransSnapProductionHost

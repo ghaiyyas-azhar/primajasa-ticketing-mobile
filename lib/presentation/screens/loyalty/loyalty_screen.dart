@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app.dart';
 import '../../../core/theme.dart';
 import '../../../data/repositories/loyalty_repository.dart';
 import '../../widgets/async_view.dart';
@@ -16,15 +17,18 @@ class LoyaltyScreen extends StatefulWidget {
 class _LoyaltyScreenState extends State<LoyaltyScreen> {
   late Future<Map<String, dynamic>> _future;
 
+  LoyaltyRepository get _repository =>
+      context.read<AppRepositories>().loyalty;
+
   @override
   void initState() {
     super.initState();
-    _future = context.read<LoyaltyRepository>().fetch();
+    _future = _repository.fetch();
   }
 
   void _retry() {
     setState(() {
-      _future = context.read<LoyaltyRepository>().fetch();
+      _future = _repository.fetch();
     });
   }
 

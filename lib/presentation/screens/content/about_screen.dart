@@ -61,11 +61,7 @@ class AboutScreen extends StatelessWidget {
           const SizedBox(height: AppTheme.spaceXL),
           Text('Hubungi Kami', style: AppText.title),
           const SizedBox(height: AppTheme.spaceSM),
-          Text(
-            'Website: primajasagroup.com\n'
-            'Customer Service: 021-800-0000',
-            style: AppText.bodyMedium,
-          ),
+          Text('Website: primajasagroup.com', style: AppText.bodyMedium),
         ],
       ),
     );

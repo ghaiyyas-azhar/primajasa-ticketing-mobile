@@ -24,10 +24,16 @@ import 'package:primajasa_app/presentation/screens/profile/profile_screen.dart';
 import 'package:primajasa_app/presentation/screens/settings/settings_screen.dart';
 import 'package:primajasa_app/services/auth_controller.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/mock_api_client.dart';
+
 class _AuthenticatedAuthController extends AuthController {
-  _AuthenticatedAuthController() : super(ApiClient(), AuthRepository(ApiClient()));
+  _AuthenticatedAuthController() : this._(MockApiClient());
+
+  _AuthenticatedAuthController._(MockApiClient mock)
+      : super(mock.apiClient, AuthRepository(mock.apiClient));
 
   @override
   AuthStatus get status => AuthStatus.authenticated;
@@ -61,7 +67,10 @@ Future<AppRepositories> _repositories(ApiClient client) async {
 
 Future<AuthController> _unauthenticatedAuth() async {
   SharedPreferences.setMockInitialValues({});
-  final auth = AuthController(ApiClient(), AuthRepository(ApiClient()));
+  final mock = MockApiClient(responses: {
+    'GET /customer/me': {'success': false, 'message': 'Unauthenticated'},
+  });
+  final auth = AuthController(mock.apiClient, AuthRepository(mock.apiClient));
   await auth.init();
   return auth;
 }
@@ -70,7 +79,8 @@ Future<GoRouter> _pumpApp(
   WidgetTester tester, {
   required AuthController auth,
 }) async {
-  final apiClient = ApiClient();
+  final mock = MockApiClient();
+  final apiClient = mock.apiClient;
   final repositories = await _repositories(apiClient);
   final router = buildRouter(auth);
   await tester.pumpWidget(
@@ -83,7 +93,6 @@ Future<GoRouter> _pumpApp(
       child: MaterialApp.router(routerConfig: router),
     ),
   );
-  await tester.pumpAndSettle();
   return router;
 }
 
@@ -102,6 +111,9 @@ Widget _screenWithProviders({
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  FlutterSecureStorage.setMockInitialValues({});
+
   group('Forgot password navigation', () {
     testWidgets('unauthenticated user can open forgot password from login',
         (WidgetTester tester) async {
@@ -230,10 +242,11 @@ void main() {
     testWidgets('ForgotPasswordScreen builds with ApiClient provider',
         (WidgetTester tester) async {
       final auth = await _unauthenticatedAuth();
+      final mock = MockApiClient();
       await tester.pumpWidget(
         _screenWithProviders(
           auth: auth,
-          apiClient: ApiClient(),
+          apiClient: mock.apiClient,
           child: const ForgotPasswordScreen(),
         ),
       );
@@ -244,10 +257,11 @@ void main() {
     testWidgets('ResetPasswordScreen builds with ApiClient provider',
         (WidgetTester tester) async {
       final auth = await _unauthenticatedAuth();
+      final mock = MockApiClient();
       await tester.pumpWidget(
         _screenWithProviders(
           auth: auth,
-          apiClient: ApiClient(),
+          apiClient: mock.apiClient,
           child: const ResetPasswordScreen(email: 'a@b.com', token: 't'),
         ),
       );
@@ -258,10 +272,13 @@ void main() {
     testWidgets('FaqScreen resolves ApiClient and renders',
         (WidgetTester tester) async {
       final auth = await _unauthenticatedAuth();
+      final mock = MockApiClient(responses: {
+        'GET /customer/faqs': {'success': true, 'data': []},
+      });
       await tester.pumpWidget(
         _screenWithProviders(
           auth: auth,
-          apiClient: ApiClient(),
+          apiClient: mock.apiClient,
           child: const FaqScreen(),
         ),
       );
@@ -272,10 +289,22 @@ void main() {
     testWidgets('NotificationScreen resolves ApiClient and renders',
         (WidgetTester tester) async {
       final auth = await _unauthenticatedAuth();
+      final mock = MockApiClient(responses: {
+        'GET /customer/notifications?page=1&per_page=20': {
+          'success': true,
+          'data': {
+            'current_page': 1,
+            'data': [],
+            'last_page': 1,
+            'per_page': 20,
+            'total': 0,
+          }
+        },
+      });
       await tester.pumpWidget(
         _screenWithProviders(
           auth: auth,
-          apiClient: ApiClient(),
+          apiClient: mock.apiClient,
           child: const NotificationScreen(),
         ),
       );
@@ -286,10 +315,16 @@ void main() {
     testWidgets('NotificationPreferencesScreen resolves ApiClient and renders',
         (WidgetTester tester) async {
       final auth = await _unauthenticatedAuth();
+      final mock = MockApiClient(responses: {
+        'GET /customer/notification-preferences': {
+          'success': true,
+          'data': {}
+        },
+      });
       await tester.pumpWidget(
         _screenWithProviders(
           auth: auth,
-          apiClient: ApiClient(),
+          apiClient: mock.apiClient,
           child: const NotificationPreferencesScreen(),
         ),
       );

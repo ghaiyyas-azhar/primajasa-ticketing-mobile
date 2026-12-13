@@ -54,8 +54,8 @@ class ApiException implements Exception {
 ///   (`ApiResponse::error` vs Laravel defaults) into [ApiException];
 /// * translate connectivity/timeout failures to a friendly message.
 class ApiClient {
-  ApiClient()
-      : _dio = Dio(
+  ApiClient({Dio? dio})
+      : _dio = dio ?? Dio(
           BaseOptions(
             baseUrl: AppConfig.apiBaseUrl,
             connectTimeout: const Duration(seconds: 15),

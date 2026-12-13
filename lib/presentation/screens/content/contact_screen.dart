@@ -12,14 +12,15 @@ class ContactScreen extends StatelessWidget {
   const ContactScreen({super.key});
 
   // TODO: confirm official WhatsApp and email with Primajasa.
-  static const _phoneDisplay = '021-800-0000';
-  static const _phoneUri = 'tel:+62218000000';
-  static const _whatsappDisplay = '+62 812-0000-0000';
-  static const _whatsappUri = 'https://wa.me/628120000000';
-  static const _emailDisplay = 'cs@primajasa.com';
-  static const _emailUri = 'mailto:cs@primajasa.com';
+  static const _phoneDisplay = 'Informasi belum tersedia';
+  static const _phoneUri = '';
+  static const _whatsappDisplay = 'Informasi belum tersedia';
+  static const _whatsappUri = '';
+  static const _emailDisplay = 'Informasi belum tersedia';
+  static const _emailUri = '';
 
   Future<void> _launch(String uri) async {
+    if (uri.isEmpty) return;
     final url = Uri.parse(uri);
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       throw 'Tidak dapat membuka $uri';
@@ -49,8 +50,7 @@ class ContactScreen extends StatelessWidget {
                 const SizedBox(width: AppTheme.spaceMD),
                 Expanded(
                   child: Text(
-                    'Tim layanan pelanggan Primajasa siap membantu Anda '
-                    'setiap hari pukul 06.00 - 22.00 WIB.',
+                    'Tim layanan pelanggan Primajasa siap membantu Anda.',
                     style: AppText.bodyMedium,
                   ),
                 ),
@@ -99,14 +99,25 @@ class _ContactTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isActive = value.isNotEmpty && !value.contains('belum tersedia');
     return Card(
       margin: const EdgeInsets.only(bottom: AppTheme.spaceMD),
       child: ListTile(
-        leading: Icon(icon, color: AppTheme.primary),
+        leading: Icon(
+          icon,
+          color: isActive ? AppTheme.primary : AppTheme.textSecondary,
+        ),
         title: Text(label, style: AppText.subtitle),
-        subtitle: Text(value),
-        trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-        onTap: onTap,
+        subtitle: Text(
+          value,
+          style: isActive
+              ? null
+              : AppText.subtitle.copyWith(color: AppTheme.textSecondary),
+        ),
+        trailing: isActive
+            ? const Icon(Icons.open_in_new_rounded, size: 18)
+            : null,
+        onTap: isActive ? onTap : null,
       ),
     );
   }

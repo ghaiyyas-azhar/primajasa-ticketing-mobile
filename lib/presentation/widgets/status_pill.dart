@@ -30,15 +30,28 @@ class StatusPill extends StatelessWidget {
   static (String, Color, Color) _bookingStyle(String status) {
     switch (status) {
       case 'waiting_payment':
-        return ('Menunggu Pembayaran', const Color(0xFFB45309), const Color(0xFFFEF3C7));
+      case 'pending':
+        return (
+          'Menunggu Pembayaran',
+          const Color(0xFFB45309),
+          const Color(0xFFFEF3C7),
+        );
       case 'paid':
         return ('Dibayar', const Color(0xFF047857), const Color(0xFFD1FAE5));
       case 'confirmed':
-        return ('Terkonfirmasi', const Color(0xFF047857), const Color(0xFFD1FAE5));
+        return (
+          'Terkonfirmasi',
+          const Color(0xFF047857),
+          const Color(0xFFD1FAE5),
+        );
       case 'cancelled':
         return ('Dibatalkan', const Color(0xFFB91C1C), const Color(0xFFFEE2E2));
       case 'expired':
-        return ('Kedaluwarsa', const Color(0xFF6B7280), const Color(0xFFF3F4F6));
+        return (
+          'Kedaluwarsa',
+          const Color(0xFF6B7280),
+          const Color(0xFFF3F4F6),
+        );
       case 'refunded':
         return ('Refund', const Color(0xFF6D28D9), const Color(0xFFEDE9FE));
       default:
@@ -53,7 +66,11 @@ class StatusPill extends StatelessWidget {
       case 'paid':
         return ('Berhasil', const Color(0xFF047857), const Color(0xFFD1FAE5));
       case 'expired':
-        return ('Kedaluwarsa', const Color(0xFF6B7280), const Color(0xFFF3F4F6));
+        return (
+          'Kedaluwarsa',
+          const Color(0xFF6B7280),
+          const Color(0xFFF3F4F6),
+        );
       case 'failed':
         return ('Gagal', const Color(0xFFB91C1C), const Color(0xFFFEE2E2));
       case 'cancelled':

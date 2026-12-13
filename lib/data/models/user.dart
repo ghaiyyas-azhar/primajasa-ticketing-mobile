@@ -26,6 +26,7 @@ class User {
     this.roleId,
     this.isActive = true,
     this.primaryRole,
+    this.loyaltyPoints = 0,
   });
 
   final int userId;
@@ -44,6 +45,8 @@ class User {
 
   final Role? primaryRole;
 
+  final int loyaltyPoints;
+
   String get displayRole => primaryRole?.name ?? 'Customer';
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -59,6 +62,7 @@ class User {
       primaryRole: role is Map<String, dynamic>
           ? Role.fromJson(role)
           : null,
+      loyaltyPoints: (json['loyalty_points'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -78,6 +82,7 @@ class User {
       roleId: roleId,
       isActive: isActive,
       primaryRole: primaryRole,
+      loyaltyPoints: loyaltyPoints,
     );
   }
 
@@ -89,6 +94,7 @@ class User {
         'avatar': avatar,
         'role_id': roleId,
         'is_active': isActive,
+        'loyalty_points': loyaltyPoints,
         'primary_role': primaryRole == null
             ? null
             : {

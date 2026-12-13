@@ -33,19 +33,19 @@ class CustomerSupportScreen extends StatelessWidget {
                 icon: Icons.confirmation_number,
                 title: 'Bantuan Pemesanan',
                 subtitle: 'Panduan pemesanan tiket dan pembayaran',
-                onTap: () => _showNotImplemented(context),
+                onTap: () => context.pushNamed(Routes.faq),
               ),
               _SupportAction(
                 icon: Icons.receipt_long,
                 title: 'Bantuan Pembayaran',
                 subtitle: 'Metode pembayaran dan status transaksi',
-                onTap: () => _showNotImplemented(context),
+                onTap: () => context.pushNamed(Routes.faq),
               ),
               _SupportAction(
                 icon: Icons.bus_alert,
                 title: 'Panduan Keberangkatan',
                 subtitle: 'Waktu, tempat, dan proses boarding',
-                onTap: () => _showNotImplemented(context),
+                onTap: () => context.pushNamed(Routes.faq),
               ),
             ],
           ),
@@ -55,33 +55,21 @@ class CustomerSupportScreen extends StatelessWidget {
               _ContactMethod(
                 icon: Icons.phone,
                 title: 'Call Center',
-                value: 'Tunggu konfigurasi official',
-                onTap: () {},
+                value: 'Informasi belum tersedia',
               ),
               _ContactMethod(
                 icon: Icons.whatshot,
                 title: 'WhatsApp',
-                value: 'Tunggu konfigurasi official',
-                onTap: () {},
+                value: 'Informasi belum tersedia',
               ),
               _ContactMethod(
                 icon: Icons.email,
                 title: 'Email',
-                value: 'Tunggu konfigurasi official',
-                onTap: () {},
+                value: 'Informasi belum tersedia',
               ),
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  void _showNotImplemented(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Fitur ini sedang dalam pengembangan.'),
-        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -154,7 +142,10 @@ class _SupportAction extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppTheme.textSecondary),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppTheme.textSecondary,
+              ),
             ],
           ),
         ),
@@ -168,17 +159,15 @@ class _ContactMethod extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.value,
-    required this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String value;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isActive = value.isNotEmpty && !value.contains('Tunggu');
+    final isActive = value.isNotEmpty && !value.contains('belum tersedia');
     return Card(
       margin: const EdgeInsets.only(bottom: AppTheme.spaceSM),
       child: Padding(
@@ -191,7 +180,10 @@ class _ContactMethod extends StatelessWidget {
                 color: AppTheme.primaryLight,
                 borderRadius: BorderRadius.circular(AppTheme.radiusSM),
               ),
-              child: Icon(icon, color: isActive ? AppTheme.primary : AppTheme.textSecondary),
+              child: Icon(
+                icon,
+                color: isActive ? AppTheme.primary : AppTheme.textSecondary,
+              ),
             ),
             const SizedBox(width: AppTheme.spaceMD),
             Expanded(
@@ -201,16 +193,17 @@ class _ContactMethod extends StatelessWidget {
                   Text(title, style: AppText.title),
                   Text(
                     value,
-                    style: isActive ? AppText.subtitle : AppText.subtitle.copyWith(color: AppTheme.textSecondary),
+                    style: isActive
+                        ? AppText.subtitle
+                        : AppText.subtitle.copyWith(
+                            color: AppTheme.textSecondary,
+                          ),
                   ),
                 ],
               ),
             ),
             if (isActive)
-              IconButton(
-                onPressed: onTap,
-                icon: const Icon(Icons.navigate_next_rounded, color: AppTheme.primary),
-              ),
+              const Icon(Icons.navigate_next_rounded, color: AppTheme.primary),
           ],
         ),
       ),

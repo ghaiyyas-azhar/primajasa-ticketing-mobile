@@ -65,7 +65,7 @@ class ScheduleRepository {
     final body = response is Map<String, dynamic> ? response : const {};
     return SeatMapResult(
       seats: _seatList(body['data']),
-      holdDurationMinutes: _intOrNull(body['hold_duration_minutes']),
+      holdDurationMinutes: _intOrNull(body['hold_duration_minutes']) ?? 10,
     );
   }
 

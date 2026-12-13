@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app.dart';
 import '../../../core/theme.dart';
-import '../../../data/repositories/loyalty_repository.dart';
 
 /// Rate a completed booking (1-5 stars + comment).
 class RatingScreen extends StatefulWidget {
-  const RatingScreen({super.key, required this.bookingId});
+  const RatingScreen({super.key, required this.bookingCode});
 
-  final int bookingId;
+  final String bookingCode;
 
   @override
   State<RatingScreen> createState() => _RatingScreenState();
@@ -35,11 +35,11 @@ class _RatingScreenState extends State<RatingScreen> {
     }
     setState(() => _submitting = true);
     try {
-      await context.read<LoyaltyRepository>().rate(
-            bookingId: widget.bookingId,
-            rating: _rating,
-            comment: _commentController.text.trim(),
-          );
+      await context.read<AppRepositories>().loyalty.rate(
+        bookingCode: widget.bookingCode,
+        rating: _rating,
+        comment: _commentController.text.trim(),
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Terima kasih atas rating Anda!')),
@@ -47,9 +47,7 @@ class _RatingScreenState extends State<RatingScreen> {
       context.pop();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$e')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -68,8 +66,10 @@ class _RatingScreenState extends State<RatingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Bagaimana pengalaman perjalanan Anda?',
-                      style: AppText.title),
+                  Text(
+                    'Bagaimana pengalaman perjalanan Anda?',
+                    style: AppText.title,
+                  ),
                   const SizedBox(height: AppTheme.spaceLG),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,

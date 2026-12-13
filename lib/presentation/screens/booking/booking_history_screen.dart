@@ -51,8 +51,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       _allItems = [];
     });
     try {
-      final page =
-          await context.read<AppRepositories>().bookings.history();
+      final page = await context.read<AppRepositories>().bookings.history();
       if (!mounted) return;
       setState(() {
         _allItems = page.items;
@@ -69,26 +68,28 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
 
   List<Booking> get _filteredItems {
     if (_activeFilter == _StatusFilter.all) return _allItems;
-    final statusMap = {
-      _StatusFilter.waitingPayment: 'waiting_payment',
-      _StatusFilter.confirmed: 'confirmed',
-      _StatusFilter.cancelled: 'cancelled',
-    };
-    final status = statusMap[_activeFilter];
-    if (status == null) return _allItems;
-    return _allItems.where((b) => b.bookingStatus == status).toList();
+    return _allItems.where((b) => _matchesFilter(b, _activeFilter)).toList();
   }
 
   int _countFor(_StatusFilter filter) {
     if (filter == _StatusFilter.all) return _allItems.length;
-    final statusMap = {
-      _StatusFilter.waitingPayment: 'waiting_payment',
-      _StatusFilter.confirmed: 'confirmed',
-      _StatusFilter.cancelled: 'cancelled',
-    };
-    final status = statusMap[filter];
-    if (status == null) return _allItems.length;
-    return _allItems.where((b) => b.bookingStatus == status).length;
+    return _allItems.where((b) => _matchesFilter(b, filter)).length;
+  }
+
+  /// `pending` (legacy rows) and `waiting_payment` are the same state, so the
+  /// "Menunggu Bayar" chip must show both.
+  bool _matchesFilter(Booking booking, _StatusFilter filter) {
+    switch (filter) {
+      case _StatusFilter.waitingPayment:
+        return booking.bookingStatus == 'waiting_payment' ||
+            booking.bookingStatus == 'pending';
+      case _StatusFilter.confirmed:
+        return booking.bookingStatus == 'confirmed';
+      case _StatusFilter.cancelled:
+        return booking.bookingStatus == 'cancelled';
+      case _StatusFilter.all:
+        return true;
+    }
   }
 
   @override
@@ -98,19 +99,16 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
       body: _initialLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? _HistoryError(error: _error, onRetry: _reload)
-              : RefreshIndicator(
-                  onRefresh: () async => _reload(),
-                  child: _allItems.isEmpty
-                      ? ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: const [
-                            SizedBox(height: 120),
-                            _EmptyHistory(),
-                          ],
-                        )
-                      : _buildWithFilters(),
-                ),
+          ? _HistoryError(error: _error, onRetry: _reload)
+          : RefreshIndicator(
+              onRefresh: () async => _reload(),
+              child: _allItems.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [SizedBox(height: 120), _EmptyHistory()],
+                    )
+                  : _buildWithFilters(),
+            ),
     );
   }
 
@@ -144,8 +142,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                 return ChoiceChip(
                   label: Text('${filter.label} ($count)'),
                   selected: isActive,
-                  onSelected: (_) =>
-                      setState(() => _activeFilter = filter),
+                  onSelected: (_) => setState(() => _activeFilter = filter),
                   selectedColor: AppTheme.primary,
                   labelStyle: TextStyle(
                     fontSize: 13,
@@ -155,12 +152,10 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                   backgroundColor: AppTheme.primaryLight,
                   checkmarkColor: Colors.white,
                   side: BorderSide(
-                    color:
-                        isActive ? AppTheme.primary : AppTheme.border,
+                    color: isActive ? AppTheme.primary : AppTheme.border,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(AppTheme.radiusFull),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTheme.spaceMD,
@@ -178,8 +173,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                   children: const [
                     SizedBox(height: 80),
                     Padding(
-                      padding:
-                          EdgeInsets.all(AppTheme.spaceXXXL),
+                      padding: EdgeInsets.all(AppTheme.spaceXXXL),
                       child: Column(
                         children: [
                           Icon(
@@ -210,9 +204,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                       booking: booking,
                       onTap: () => context.pushNamed(
                         Routes.bookingDetail,
-                        pathParameters: {
-                          'id': '${booking.bookingId}',
-                        },
+                        pathParameters: {'id': '${booking.bookingId}'},
                       ),
                     );
                   },

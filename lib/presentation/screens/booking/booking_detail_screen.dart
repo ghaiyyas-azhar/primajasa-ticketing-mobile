@@ -129,6 +129,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     onPressed: () => context.pushNamed(
                       Routes.rating,
                       pathParameters: {'id': '${booking.bookingId}'},
+                      extra: booking,
                     ),
                     icon: const Icon(Icons.star_rate_rounded),
                     label: const Text('Beri Rating Perjalanan'),

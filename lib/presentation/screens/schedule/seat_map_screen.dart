@@ -152,11 +152,21 @@ class _SeatMapScreenState extends State<SeatMapScreen>
                         holdDurationMinutes: _holdDurationMinutes,
                       ),
                       const SizedBox(height: AppTheme.spaceSM),
-                      _SeatGrid(
-                        seats: _seats,
-                        selectedIds: _selectedIds,
-                        onToggle: _toggle,
-                      ),
+                         if (_seats.isEmpty)
+                           const Padding(
+                             padding: EdgeInsets.all(AppTheme.spaceXXL),
+                             child: Text(
+                               'Data kursi belum tersedia di server. Hubungi admin untuk mengatur kursi jadwal ini.',
+                               textAlign: TextAlign.center,
+                               style: AppText.subtitle,
+                             ),
+                           )
+                         else
+                           _SeatGrid(
+                             seats: _seats,
+                             selectedIds: _selectedIds,
+                             onToggle: _toggle,
+                           ),
                       const SizedBox(height: AppTheme.spaceSM),
                       Center(
                         child: Text(
@@ -491,11 +501,14 @@ class _SeatGrid extends StatelessWidget {
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppTheme.spaceLG),
-        child: Column(
-          children: [
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const ClampingScrollPhysics(),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.spaceLG),
+          child: Column(
+            children: [
             // Driver indicator
             Row(
               children: [
@@ -529,17 +542,18 @@ class _SeatGrid extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppTheme.spaceLG),
-            for (final row in rowKeys) ...[
-              _SeatRow(
-                rowLabel: row,
-                columns: columns,
-                seats: rows[row]!,
-                selectedIds: selectedIds,
-                onToggle: onToggle,
-              ),
-              const SizedBox(height: AppTheme.spaceSM),
-            ],
-          ],
+             for (final row in rowKeys) ...[
+               _SeatRow(
+                 rowLabel: row,
+                 columns: columns,
+                 seats: rows[row]!,
+                 selectedIds: selectedIds,
+                 onToggle: onToggle,
+               ),
+               const SizedBox(height: AppTheme.spaceSM),
+             ],
+           ],
+          ),
         ),
       ),
     );
