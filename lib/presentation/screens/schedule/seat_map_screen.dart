@@ -509,37 +509,33 @@ class _SeatGrid extends StatelessWidget {
           padding: const EdgeInsets.all(AppTheme.spaceLG),
           child: Column(
             children: [
-            // Driver indicator
-            Row(
-              children: [
-                Expanded(child: Container()),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppTheme.spaceLG,
-                    vertical: AppTheme.spaceSM,
+            // Driver indicator: no Expanded here — the Column lives in a
+            // horizontal SingleChildScrollView (unbounded width), where flex
+            // children throw a RenderFlex assertion and blank the grid.
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spaceLG,
+                vertical: AppTheme.spaceSM,
+              ),
+              decoration: BoxDecoration(
+                color: AppTheme.background,
+                borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.person_rounded,
+                    size: 14,
+                    color: AppTheme.textSecondary.withValues(alpha: 0.7),
                   ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.background,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                  const SizedBox(width: AppTheme.spaceXS),
+                  Text(
+                    'Supir',
+                    style: AppText.caption.copyWith(fontSize: 11),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.person_rounded,
-                        size: 14,
-                        color: AppTheme.textSecondary.withValues(alpha: 0.7),
-                      ),
-                      const SizedBox(width: AppTheme.spaceXS),
-                      Text(
-                        'Supir',
-                        style: AppText.caption.copyWith(fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(child: Container()),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: AppTheme.spaceLG),
              for (final row in rowKeys) ...[

@@ -145,7 +145,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         passengers: passengers,
       );
       if (!mounted) return;
-      context.pushNamed(
+      context.pushReplacementNamed(
         Routes.payment,
         pathParameters: {'id': '${booking.bookingId}'},
         extra: booking,

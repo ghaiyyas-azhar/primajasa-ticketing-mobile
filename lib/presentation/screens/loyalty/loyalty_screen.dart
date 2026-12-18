@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../app.dart';
+import '../../../core/formatters.dart';
 import '../../../core/theme.dart';
 import '../../../data/repositories/loyalty_repository.dart';
 import '../../widgets/async_view.dart';
@@ -40,9 +41,15 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         future: _future,
         onRetry: _retry,
         builder: (context, data) {
-          final points = (data['loyalty_points'] as num?)?.toInt() ?? 0;
-          final totalPaid = (data['total_paid'] as num?)?.toDouble() ?? 0;
-          final count = (data['bookings_count'] as num?)?.toInt() ?? 0;
+          final points = Fmt.count(
+            data['loyalty_points'],
+            label: 'loyalty_points',
+          );
+          final totalPaid = Fmt.money(data['total_paid']);
+          final count = Fmt.count(
+            data['bookings_count'],
+            label: 'bookings_count',
+          );
           return ListView(
             padding: const EdgeInsets.all(AppTheme.spaceLG),
             children: [

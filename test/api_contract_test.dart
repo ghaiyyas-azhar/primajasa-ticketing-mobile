@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:primajasa_app/data/models/notification.dart';
+import 'package:primajasa_app/data/models/user.dart';
+import 'package:primajasa_app/core/formatters.dart';
 import 'package:primajasa_app/data/repositories/loyalty_repository.dart';
 import 'package:primajasa_app/data/repositories/notification_repository.dart';
 
@@ -26,6 +28,23 @@ void main() {
     expect(data['loyalty_points'], 125);
     expect(data['total_paid'], '250000.00');
     expect(data['bookings_count'], 2);
+  });
+
+  test('parses loyalty numeric variants without runtime cast errors', () {
+    expect(Fmt.count(125, label: 'test'), 125);
+    expect(Fmt.count(125.9, label: 'test'), 125);
+    expect(Fmt.count('125', label: 'test'), 125);
+    expect(Fmt.count(null, label: 'test'), 0);
+    expect(Fmt.count('not-a-number', label: 'test'), 0);
+
+    final user = User.fromJson({
+      'user_id': 1,
+      'name': 'Test',
+      'email': 'test@example.com',
+      'phone': '0800',
+      'loyalty_points': '125',
+    });
+    expect(user.loyaltyPoints, 125);
   });
 
   test('parses notification pagination metadata and pages', () async {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:intl/intl.dart';
 
 /// Formatting helpers for money, dates and times returned by the API.
@@ -18,6 +19,16 @@ class Fmt {
     if (value == null) return 0;
     if (value is num) return value.toDouble();
     return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0;
+  }
+
+  static int count(Object? value, {int fallback = 0, String label = 'value'}) {
+    if (value == null) return fallback;
+    if (value is num) return value.toInt();
+    final text = value.toString().trim();
+    final parsed = int.tryParse(text) ?? double.tryParse(text)?.toInt();
+    if (parsed != null) return parsed;
+    debugPrint('Fmt.count: malformed $label=$value, using $fallback');
+    return fallback;
   }
 
   static String idr(Object? value) => _idr.format(money(value));

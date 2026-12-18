@@ -78,6 +78,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
       // that has already been extended or has already passed), and the
       // payment endpoint is idempotent so a re-entry cannot double-order.
       final booking = await repos.bookings.detail(widget.bookingId);
+
+      if (!mounted) return;
+
+      // A booking that already holds a ticket must never reach the payment
+      // endpoint: the backend now answers 422 for it, and re-issuing a Snap
+      // window for a settled booking is exactly the stale "Bayar Sekarang"
+      // screen this guard exists to prevent.
+      if (booking.hasTicket) {
+        setState(() {
+          _booking = booking;
+          _payment = booking.payment;
+          _loading = false;
+        });
+        return;
+      }
+
       final payment = await repos.payments.createForBooking(widget.bookingId);
 
       if (!mounted) return;
@@ -99,6 +115,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _openSnap() async {
     if (_busy) return;
+
+    if (_booking?.isPaid ?? false) {
+      _showMessage('Pembayaran ini sudah berhasil. Silakan lihat tiket Anda.');
+      return;
+    }
 
     final payment = _payment;
     if (payment == null || payment.snapToken.isEmpty) {
@@ -131,14 +152,26 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (!mounted) return;
 
     if (result != null && result.isSuccess) {
-      context.pushReplacementNamed(
-        Routes.ticketDetail,
-        pathParameters: {'id': '${widget.bookingId}'},
-      );
+      _goToPostPayment();
       return;
     }
 
     await _load();
+  }
+
+  /// Leave the payment flow for a stack that has no stale payment screen
+  /// underneath.
+  ///
+  /// `goNamed(history)` clears the seat map / booking form / payment routes,
+  /// and Booking Detail is then pushed on top of the history tab — so Back
+  /// from Booking Detail lands on Booking History instead of a payment screen
+  /// that still offers "Bayar Sekarang".
+  void _goToPostPayment() {
+    context.goNamed(Routes.history);
+    context.pushNamed(
+      Routes.bookingDetail,
+      pathParameters: {'id': '${widget.bookingId}'},
+    );
   }
 
   Future<void> _retry() async {
@@ -278,13 +311,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
 
     final payment = _payment;
-    if (payment == null) {
+    final hasTicket = _booking?.hasTicket ?? false;
+    if (payment == null && !hasTicket) {
       return const Center(
         child: Text('Data pembayaran tidak tersedia.', style: AppText.subtitle),
       );
     }
 
-    final amount = _booking?.totalPrice ?? payment.amount;
+    final amount = _booking?.totalPrice ?? payment?.amount ?? 0;
 
     return ListView(
       padding: const EdgeInsets.all(AppTheme.spaceLG),
@@ -300,7 +334,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text('Status Pembayaran', style: AppText.subtitle),
-                    StatusPill.payment(payment.paymentStatus),
+                    payment != null
+                        ? StatusPill.payment(payment.paymentStatus)
+                        : StatusPill.booking(_booking?.bookingStatus ?? ''),
                   ],
                 ),
                 const Divider(height: AppTheme.spaceXXL),
@@ -370,23 +406,27 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
-  List<Widget> _buildActions(Payment payment) {
-    if (payment.isSuccess) {
+  List<Widget> _buildActions(Payment? payment) {
+    // A settled booking only ever offers the ticket: no "Bayar Sekarang",
+    // no retry, no status pull — the backend refuses payment initiation for
+    // it now, so those buttons would only produce a 422.
+    if ((_booking?.hasTicket ?? false) || payment?.isSuccess == true) {
       return [
         SizedBox(
           height: 52,
           child: ElevatedButton.icon(
             onPressed: _busy
                 ? null
-                : () => context.pushReplacementNamed(
-                      Routes.ticketDetail,
-                      pathParameters: {'id': '${widget.bookingId}'},
-                    ),
+                : () => _goToPostPayment(),
             icon: const Icon(Icons.confirmation_number_rounded),
             label: const Text('Lihat Tiket'),
           ),
         ),
       ];
+    }
+
+    if (payment == null) {
+      return const [];
     }
 
     final actions = <Widget>[];

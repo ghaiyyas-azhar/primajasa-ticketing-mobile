@@ -86,6 +86,11 @@ class ErrorView extends StatelessWidget {
       if (apiError.isUnauthorized) return 'Sesi telah berakhir. Silakan masuk kembali.';
       if (apiError.isNotFound) return 'Data tidak ditemukan.';
       if (apiError.isForbidden) return 'Anda tidak memiliki akses.';
+      final fieldErrors = apiError.fieldErrors.values
+          .where((messages) => messages.isNotEmpty)
+          .map((messages) => messages.first)
+          .toList();
+      if (fieldErrors.isNotEmpty) return fieldErrors.first;
       return apiError.message;
     }
     return 'Terjadi kesalahan. Silakan coba lagi.';

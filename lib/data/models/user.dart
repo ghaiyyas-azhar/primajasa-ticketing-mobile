@@ -1,3 +1,5 @@
+import '../../core/formatters.dart';
+
 /// Spatie role as serialized inside `user.primary_role`.
 class Role {
   const Role({required this.id, required this.name, this.guardName});
@@ -62,7 +64,10 @@ class User {
       primaryRole: role is Map<String, dynamic>
           ? Role.fromJson(role)
           : null,
-      loyaltyPoints: (json['loyalty_points'] as num?)?.toInt() ?? 0,
+      loyaltyPoints: Fmt.count(
+        json['loyalty_points'],
+        label: 'user.loyalty_points',
+      ),
     );
   }
 

@@ -56,7 +56,10 @@ class TicketDetailScreen extends StatelessWidget {
                         width: double.infinity,
                         height: 52,
                         child: FilledButton.icon(
-                          onPressed: () => context.pushNamed(
+                          // Replace, not push: Back from the QR screen must
+                          // land on Booking Detail (the screen that opened
+                          // this ticket), not sit one extra hop deeper.
+                          onPressed: () => context.pushReplacementNamed(
                             Routes.qrTicket,
                             pathParameters: {'id': '${booking.bookingId}'},
                           ),

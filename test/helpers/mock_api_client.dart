@@ -26,6 +26,13 @@ class MockApiClient {
   Dio get httpClient => dio;
 }
 
+class MockHttp {
+  const MockHttp(this.statusCode, this.body);
+
+  final int statusCode;
+  final Object body;
+}
+
 class _TestAdapter implements HttpClientAdapter {
   _TestAdapter(this.responseByPath);
 
@@ -40,11 +47,17 @@ class _TestAdapter implements HttpClientAdapter {
     final path = requestOptions.uri.path.replaceFirst('/api', '');
     final query = requestOptions.queryParameters;
     final key = '${requestOptions.method.toUpperCase()} $path${query.isNotEmpty ? '?${query.entries.map((e) => '${e.key}=${e.value}').join('&')}' : ''}';
-    final body = responseByPath[key] ?? {'success': true, 'data': []};
+    final raw = responseByPath[key] ?? {'success': true, 'data': []};
+    var statusCode = 200;
+    var body = raw;
+    if (raw is MockHttp) {
+      statusCode = raw.statusCode;
+      body = raw.body;
+    }
     final bodyString = body is String ? body : jsonEncode(body);
     return ResponseBody.fromBytes(
       utf8.encode(bodyString),
-      200,
+      statusCode,
       headers: {
         'content-type': ['application/json; charset=utf-8'],
       },

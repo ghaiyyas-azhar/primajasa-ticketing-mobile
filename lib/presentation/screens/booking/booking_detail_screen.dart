@@ -113,7 +113,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 SizedBox(
                   height: 52,
                   child: FilledButton.icon(
-                    onPressed: () => context.pushReplacementNamed(
+                    onPressed: () => context.pushNamed(
                       Routes.ticketDetail,
                       pathParameters: {'id': '${booking.bookingId}'},
                     ),
